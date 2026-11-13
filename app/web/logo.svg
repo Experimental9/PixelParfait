@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1672d6"/><stop offset=".52" stop-color="#5cc0f5"/><stop offset=".72" stop-color="#d2f3ff"/></linearGradient>
+<linearGradient id="h1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fb82c"/><stop offset="1" stop-color="#1f7a16"/></linearGradient>
+<linearGradient id="h2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a6ec5a"/><stop offset="1" stop-color="#3aa51f"/></linearGradient>
+<linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity=".04"/></linearGradient>
+<radialGradient id="sun"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#fff0a8"/><stop offset="1" stop-color="#ffc94a"/></radialGradient>
+<clipPath id="c"><circle cx="128" cy="128" r="118"/></clipPath>
+<filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#00285a" flood-opacity=".4"/></filter>
+</defs>
+<circle cx="128" cy="128" r="118" fill="url(#sky)"/>
+<g clip-path="url(#c)">
+<ellipse cx="216" cy="262" rx="128" ry="92" fill="url(#h1)"/>
+<ellipse cx="66" cy="260" rx="142" ry="100" fill="url(#h2)"/>
+<g filter="url(#sh)">
+<rect x="78" y="52" width="30" height="152" rx="15" fill="#fff"/>
+<ellipse cx="136" cy="102" rx="58" ry="50" fill="#fff"/>
+</g>
+<ellipse cx="136" cy="102" rx="29" ry="21" fill="url(#sun)"/>
+<ellipse cx="128" cy="62" rx="97" ry="56" fill="url(#gl)"/>
+</g>
+<circle cx="128" cy="128" r="118" fill="none" stroke="#0a4f9e" stroke-width="6"/>
+</svg>

@@ -1,0 +1,11 @@
+{
+  "id": "sunset",
+  "name": "Sunset",
+  "version": "1.0",
+  "author": "009Yann",
+  "description": "A warm orange sky and golden glass, for evenings. Comes with its own softer click sound.",
+  "type": "look",
+  "icon": "icon.png",
+  "style": "style.css",
+  "sounds": { "click": "sounds/click.wav" }
+}

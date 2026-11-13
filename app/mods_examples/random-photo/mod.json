@@ -1,0 +1,11 @@
+{
+  "id": "random-photo",
+  "name": "Random photo",
+  "version": "1.0",
+  "author": "009Yann",
+  "description": "Adds a dice button above the photos. Press it (or Alt+R) to open a random photo from what you are looking at.",
+  "type": "script",
+  "icon": "icon.png",
+  "script": "main.js",
+  "permissions": ["ui", "photos"]
+}

@@ -1,0 +1,45 @@
+/* Sunset, an example look pack for PixelParfait by 009Yann.
+   A look pack changes PixelParfait's colors by setting its color variables (see MODDING.txt for the
+   full list). The first block is light mode; the second is dark mode. */
+
+:root {
+  --ink: #4a1d05;            /* main text */
+  --ink2: #7a3812;           /* quieter text */
+  --sky: linear-gradient(180deg, #3d1a6e 0%, #8e2f78 22%, #e0577a 42%, #f98f4c 62%, #ffd17a 80%, #e9a24c 100%);
+  --panel: linear-gradient(180deg, rgba(255, 248, 238, .88), rgba(255, 236, 214, .66));
+  --panel-b: rgba(255, 246, 232, .95);
+  --card: linear-gradient(180deg, rgba(255, 252, 246, .97), rgba(255, 226, 192, .9));
+  --gloss: linear-gradient(180deg, #f6a957 0%, #e37b24 49%, #c55c0e 50%, #e07c24 100%);   /* the glossy bars and selected buttons */
+  --gloss-b: #8f4206;
+  --gloss-sh: inset 0 1px 0 rgba(255, 255, 255, .65), 0 2px 6px rgba(120, 50, 0, .35);
+  --btn: linear-gradient(180deg, #fff 0%, #fff2e2 49%, #ffd9b0 50%, #fff4e8 100%);       /* ordinary buttons */
+  --btn-b: #e3a466;
+  --btn-ink: #4a1d05;
+  --field-b: #8f4206;
+  --glow: #ffb547;           /* the glow around selected things */
+  --accent: #c8601a;
+  --tile-sh: 0 3px 8px rgba(120, 50, 0, .35);
+  --tab-on: linear-gradient(180deg, #fff, rgba(255, 248, 238, .9));
+}
+
+html[data-theme=dark] {
+  --ink: #fff0e2;
+  --ink2: #ffc49a;
+  --sky: linear-gradient(180deg, #0c0620 0%, #2a0f45 36%, #5a1c52 62%, #8a3a3a 84%, #3a1a10 100%);
+  --panel: linear-gradient(180deg, rgba(58, 22, 60, .88), rgba(30, 12, 34, .8));
+  --panel-b: rgba(255, 170, 120, .45);
+  --card: linear-gradient(180deg, rgba(92, 36, 78, .95), rgba(48, 18, 46, .95));
+  --card-b: rgba(255, 170, 120, .45);
+  --gloss: linear-gradient(180deg, #d9873f 0%, #b9601c 49%, #96470b 50%, #b65e1c 100%);
+  --gloss-b: #6a2c04;
+  --btn: linear-gradient(180deg, #7a3462 0%, #5a2048 49%, #431638 50%, #5a2048 100%);
+  --btn-b: #e39a6a;
+  --btn-ink: #fff0e2;
+  --field: #2a0f2a;
+  --field-b: #e39a6a;
+  --glow: #ff9d4d;
+  --accent: #ffb070;
+  --tab-on: linear-gradient(180deg, rgba(110, 44, 92, .95), rgba(58, 22, 60, .88));
+  --tab-off: linear-gradient(180deg, rgba(58, 22, 60, .6), rgba(30, 12, 34, .5));
+  --tab-off-b: rgba(255, 170, 120, .35);
+}

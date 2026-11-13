@@ -1,0 +1,290 @@
+PIXELPARFAIT MODDING GUIDE
+by 009Yann · 009ヤンン
+
+PixelParfait has two kinds of mods:
+
+  LOOK PACKS     change how PixelParfait looks and sounds: colors, background, glass,
+                 fonts, pictures and any of its sounds. A look pack has no code, so it
+                 is completely safe and anyone can make one.
+
+  SCRIPT MODS    add features: buttons, panels, shortcuts, photo filters and more.
+                 A script mod runs sealed off in its own box. It can only do what its
+                 permissions allow, and the user sees those before switching it on.
+
+Mods that change PixelParfait's engine (its Python code) are not supported on purpose:
+they could do anything to the computer. PixelParfait is open source, so if you want to
+change the engine, change the code and share your own version instead.
+
+Two example mods come with PixelParfait: "Sunset" (a look pack) and "Random photo" (a
+script mod). They are in your mods folder. Open them and copy from them.
+
+
+1. WHERE MODS LIVE, AND HOW TO TEST YOURS
+-----------------------------------------
+
+Settings > Mods > "Open mods folder" opens the folder where mods are kept:
+
+  Windows:  %APPDATA%\PixelPret\mods
+  Linux:    ~/.config/pixel-pret/mods
+
+Each mod is one folder in there. The folder's name is the mod's id.
+
+To work on a mod:
+  1. Make a folder for it in the mods folder, with a mod.json inside (see below).
+  2. In Settings > Mods, switch on "Developer mode". It adds a "Reload mods" button and
+     shows your mod's errors in full, with line numbers.
+  3. Your mod appears in the list. Switch it on.
+  4. Change your files, then press "Reload mods" to see the changes.
+
+If a mod ever stops PixelParfait from starting, PixelParfait starts the next time without
+mods and switches that one off. There is also a "PixelParfait (without mods)" shortcut:
+the Start menu on Windows; on Linux, right-click PixelParfait in the menu.
+
+
+2. INSTALLING AND SHARING: FOLDERS, .zip AND .ppmod
+----------------------------------------------------
+
+Your own mod folder, anywhere on your computer:
+  Settings > Mods > "Install from a folder", then choose the folder with mod.json in it.
+
+To share a mod, zip its folder:
+  Windows:  right-click the folder > Send to > Compressed (zipped) folder.
+  Linux:    right-click the folder > Compress… > .zip.
+
+PixelParfait installs that .zip as it is. Renaming it to end in .ppmod (instead of .zip)
+makes it a PixelParfait mod file that people can install with a double-click. Windows
+hides file endings, so a renamed file can end up as "Sunset.ppmod.zip"; that still
+installs fine with "Install a mod".
+
+People install a mod by double-clicking the .ppmod, dragging it onto PixelParfait's
+window, or with Settings > Mods > "Install a mod". Installing a newer version of the
+same mod (same id) updates it, and the old version goes to the Trash.
+
+PixelParfait finds mod.json wherever it is in the zip (as long as there is only one mod),
+and ignores the extra files Macs and Windows leave in zips.
+
+Limits: the .ppmod up to 60 MB, up to 500 files, no file links. Files must stay inside
+the mod's own folder.
+
+
+3. mod.json
+-----------
+
+Every mod has a mod.json in its folder. For example, Sunset's:
+
+  {
+    "id": "sunset",
+    "name": "Sunset",
+    "version": "1.0",
+    "author": "009Yann",
+    "description": "A warm orange sky and golden glass, for evenings.",
+    "type": "look",
+    "icon": "icon.png",
+    "style": "style.css",
+    "sounds": { "click": "sounds/click.wav" }
+  }
+
+  id            lowercase letters, numbers and dashes, like "my-mod" (up to 40).
+                Keep it the same in every version, so new versions update the old one.
+  name          what people see (up to 40 characters)
+  version       like "1.0" or "2.3.1"
+  author        your name
+  description   one or two sentences (up to 300 characters)
+  type          "look" or "script"
+  icon          optional: a square .png, .jpg, .webp or .svg (128 × 128 looks best)
+
+Look packs also have:
+  style         a .css file (optional if you only change sounds)
+  sounds        optional: which of PixelParfait's sounds to replace, and with what
+
+Script mods also have:
+  script        the .js file, or a list of up to 10 files that run in that order
+  permissions   what the mod needs (section 5)
+
+
+4. LOOK PACKS
+-------------
+
+The easy way: set PixelParfait's color variables. Put light mode in :root and dark mode
+in html[data-theme=dark]:
+
+  :root {
+    --sky: linear-gradient(180deg, #3d1a6e, #f98f4c);
+    --gloss: linear-gradient(180deg, #f6a957 0%, #e37b24 49%, #c55c0e 50%, #e07c24 100%);
+  }
+  html[data-theme=dark] {
+    --sky: linear-gradient(180deg, #0c0620, #8a3a3a);
+  }
+
+The variables:
+  --sky                 the background behind everything
+  --ink, --ink2         main text, quieter text
+  --panel, --panel-b    the big glass panels and their edge (--panel-sh: their shadow)
+  --card, --card-b      cards (settings, menus, dialogs) and their edge (--card-sh: shadow)
+  --gloss, --gloss-b    the glossy bar at the top and selected buttons, and their edge
+  --gloss-sh            the gloss shadow
+  --btn, --btn-b        ordinary buttons and their edge
+  --btn-ink             text on ordinary buttons
+  --field, --field-b    text fields (--field-ink: their text, --field-ph: placeholder)
+  --glow                the glow around selected things
+  --accent              links and highlights
+  --pink                the favorite hearts
+  --tile-sh             the shadow under thumbnails
+  --bub                 how strong the bubbles and the light flare are (0 to 1)
+  --tab-on, --tab-off   tabs (--tab-off-b: the edge of tabs that are not open)
+
+The full list with PixelParfait's own values for light and dark is in AI-MOD-PROMPT.txt.
+The background is the element #bg. You can decorate it with #bg::before and #bg::after
+(position:absolute; inset:0; pointer-events:none). Keep animations slow and gentle:
+PixelParfait switches them off for people who chose "Reduce motion".
+
+You can also style anything else with normal CSS: fonts (@font-face with a .woff2 in
+your folder), shapes, borders and so on. Pictures and fonts must be files in your own
+folder (url(images/sky.jpg)). Links to the internet do not load.
+
+Sounds you can replace (these are names, not file names; your files can be called
+anything, mod.json "sounds" says which file is which):
+  startup    PixelParfait opens                          (about 3 s)
+  open       a photo or video opens in the viewer        (about 1 s)
+  click      selecting something or pressing a button    (very short)
+  hover      the pointer moves onto a button             (very short and very quiet)
+  favorite   something becomes a favorite                (about 1.4 s)
+  trash      something goes to the Trash                 (about 0.3 s)
+  switch     switching view, tab or sidebar page         (about 0.2 s)
+  hide       something is moved into Hidden              (about 1 s)
+  unlock     Hidden is unlocked                          (about 1 s)
+Use .wav, .mp3 or .ogg. Keep them short and quiet, and fade them in and out so they
+don't click. The user's volume still applies.
+
+
+5. SCRIPT MODS: PERMISSIONS
+---------------------------
+
+List only what your mod needs. Users see these in plain words before switching it on.
+
+  "ui"        Add buttons and panels to the window
+  "photos"    See the photos you are looking at (names, dates, sizes)
+  "details"   Read photo details (camera, lens, exposure)
+  "pixels"    Look at the photos themselves, for filters and effects
+  "copies"    Save edited copies (new files; the originals are never changed)
+  "organize"  Favorite, add to albums, rename and move
+  "trash"     Send to the Trash
+
+What no mod can ever do, whatever it asks for:
+  - use the internet (no fetch, no loading pages or pictures from anywhere)
+  - see or touch anything in Hidden
+  - delete anything for good, or touch files that are not photos or videos
+  - reach into PixelParfait's window or run code there
+
+A mod can only work on the photos in view: in the Library list or folder that is open
+right now. In Hidden, the Trash and Settings, mods see nothing and their buttons hide.
+
+If an update to your mod asks for new permissions, it stays off until the user agrees.
+
+
+6. SCRIPT MODS: THE PP API
+--------------------------
+
+Your script talks to PixelParfait through PP. Every call returns a promise, so use
+await (or .then). If a call is not allowed, the promise fails with a clear message.
+
+User interface ("ui")
+  PP.addButton({ id, label, icon, place, tip })
+      id      lowercase letters, numbers and dashes
+      label   up to 24 characters
+      icon    one of: grid image video heart plus folder play info sun moonf refresh
+              eyeon key copy edit check x search rotate flip crop scissors film dice
+              star puzzle left right speaker sliders
+      place   "top" (above the photos), "viewer" (the viewer's top row) or
+              "selection" (the bar that appears when photos are selected)
+      tip     the text shown on hover
+      Up to 6 buttons per mod. When pressed, you get the 'button' event with the id.
+  PP.removeButton(id)
+  PP.addShortcut({ key, id })     Alt + one letter or number. You get the 'shortcut'
+                                   event with the id. Returns the name, like "Alt+R".
+  PP.toast(text)                  a short message at the bottom of the window
+  PP.setPanel({ title, rows })    a small panel in the viewer's Details side panel.
+                                   rows: up to 12 pairs, like [["Lens", "35 mm"]].
+                                   PP.setPanel(null) removes it.
+
+Photos ("photos")
+  PP.view()        { view: "library" | "folders" | ..., title, count }
+  PP.items(filter) the photos and videos in view. filter: { kind: "image" } or
+                   { kind: "video" }. Each one is:
+                   { id, name, kind, date, size, duration, favorite, folder }
+                   (date is in seconds since 1970; use new Date(date * 1000))
+  PP.current()     the item open in the viewer, or null
+  PP.selection()   the selected items
+  PP.open(id)      opens that item in the viewer
+
+Details ("details")
+  PP.details(id)   { name, size, width, height, taken, duration, camera, lens,
+                     exposure, aperture, iso } (only what the photo has)
+
+Pixels ("pixels") and copies ("copies")
+  PP.pixels(id, maxSize)       the photo as a Blob, at most maxSize pixels wide or high
+                               (64 to 4096; 1024 if left out)
+  PP.saveCopy(id, blob, word)  saves your edited picture (a PNG, JPEG or WebP Blob)
+                               next to the original, as "name_word.png" and so on.
+                               Returns { id, name } of the new file.
+
+  Example, a black-and-white copy:
+    const blob = await PP.pixels(id, 4096);
+    const bmp = await createImageBitmap(blob);
+    const canvas = new OffscreenCanvas(bmp.width, bmp.height);
+    const g = canvas.getContext('2d');
+    g.filter = 'grayscale(1)';
+    g.drawImage(bmp, 0, 0);
+    await PP.saveCopy(id, await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 }), 'bw');
+
+Organize ("organize") and Trash ("trash")
+  PP.favorite(ids, true | false)
+  PP.addToAlbum(ids, "Album name")    makes the album if it doesn't exist yet
+  PP.rename(id, "New name")           keeps the file's extension
+  PP.move(ids, folderPath)            folderPath like an item's "folder"
+  PP.trash(ids)                       up to 200 at a time; they go to the Trash
+
+Storage (no permission needed)
+  PP.store.get()          what your mod saved last time, or null
+  PP.store.set(value)     saves any JSON value, up to 64 KB, for next time
+
+Events
+  PP.on('ready', () => ...)            your mod has started
+  PP.on('button', id => ...)           one of your buttons was pressed
+  PP.on('shortcut', id => ...)         one of your shortcuts was pressed
+  PP.on('view', view => ...)           a different list or folder is in view ("photos")
+  PP.on('open', item => ...)           an item opened in the viewer ("photos")
+  PP.on('close', () => ...)            the viewer closed ("photos")
+  PP.on('selection', items => ...)     the selection changed ("photos")
+
+
+7. WHEN SOMETHING GOES WRONG
+----------------------------
+
+If your mod throws an error while it starts, or 10 errors within a minute, or
+stops answering for 12 seconds, PixelParfait switches it off and says why. With
+Developer mode on, Settings > Mods shows the last errors with line numbers.
+
+Tips
+  - Keep mods small and quick. They run alongside PixelParfait.
+  - Ask for as few permissions as you can. People trust mods that ask for less.
+  - Test in light and dark mode.
+  - Put a short readme.txt in your folder for anything people should know.
+
+
+
+8. MAKING A MOD WITH AN AI HELPER
+---------------------------------
+
+You don't have to write a mod yourself. Open AI-MOD-PROMPT.txt, copy the part between
+the "=====" lines into an AI assistant (Claude, Gemini, ChatGPT...), and write your idea
+on its last line. That text tells the AI which app this is, its version, and the exact
+mod format, so it doesn't have to guess. It asks the AI for every file, plus a small
+Python script that makes the pictures and sounds when the AI can't hand them over.
+
+Then put the files in a folder, run the script there if there is one, and use
+Settings > Mods > "Install from a folder" (section 2). If PixelParfait says something is
+wrong (it names the file), paste that message back into the AI chat.
+
+
+Have fun, and make PixelParfait yours.

@@ -1,0 +1,250 @@
+PIXELPARFAIT: MAKE A MOD WITH AN AI HELPER
+by 009Yann · 009ヤンン
+
+Can't make a mod yourself? An AI assistant (Claude, Gemini, ChatGPT and others) can
+make one for you. Here is how:
+
+  1. Copy everything between the two "=====" lines below.
+  2. Paste it into the AI chat.
+  3. Replace the last line, "MY IDEA: ...", with what you want. For example:
+       MY IDEA: a look pack that feels like a snowy winter morning, with soft snowflakes
+       MY IDEA: a sound pack with gentle wooden xylophone sounds
+       MY IDEA: a script mod that adds a button to favorite every photo in view
+  4. The AI gives you the files. Make a new folder for the mod and put them in it,
+     with the same names and sub-folders the AI shows you.
+  5. If the AI gave you a make_files.py script, run it inside that folder (it makes the
+     pictures and sounds). On Windows: open the folder, click the address bar, type
+     cmd and press Enter, then type   py make_files.py   and press Enter.
+  6. In PixelParfait: Settings > Mods > "Install from a folder", and choose the folder.
+     No zipping needed.
+
+To share your mod later: right-click the folder > Send to > Compressed (zipped) folder.
+PixelParfait installs that .zip as it is (or rename it to .ppmod, which can be
+double-clicked to install).
+
+If something doesn't work, PixelParfait says what is wrong (for example a file name that
+doesn't match). Copy that message and paste it back into the AI chat.
+
+The text below tells the AI everything it needs: the app, the version, and the exact
+mod format. Without it, AIs guess, and they usually guess wrong (file names like
+manifest.json or theme.json, made-up sound names, or settings PixelParfait doesn't have).
+
+
+==================== COPY FROM HERE ====================
+
+You are helping me make a mod for PixelParfait 1.0, a free, open-source photo and video
+gallery for Windows and Linux by 009Yann (009ヤンン). Its look is Frutiger Aero: glossy
+glass panels, sky gradients, bubbles and soft light. The interface is HTML and CSS shown
+in a Chromium window, so mods are written in CSS (look packs) or JavaScript (script mods).
+
+Follow this format exactly. Do not invent other file names, keys or settings: anything
+not listed here is ignored by PixelParfait.
+
+--- THE MOD FOLDER ---
+
+A mod is one folder. Its manifest is called mod.json (not manifest.json) and sits at the
+top of the folder. Everything the mod uses (CSS, pictures, sounds, fonts, scripts) must be
+a file inside that folder, referred to by a relative path like "images/sky.png".
+Nothing can be loaded from the internet: web links, web fonts and CDNs do not load.
+
+Allowed file types: .css .js .json .png .jpg .jpeg .webp .gif .svg .wav .mp3 .ogg
+.woff2 .woff .ttf .otf
+Limits: up to 500 files, 60 MB per file, 60 MB for the zipped .ppmod, 200 MB unzipped.
+
+I will install it with Settings > Mods > "Install from a folder", so no zipping is needed.
+(To share a mod, the folder is zipped; PixelParfait installs a .zip or a .ppmod, which is
+the same zip renamed.)
+
+FILE NAMES MUST MATCH EXACTLY. Every file named in mod.json (style, icon, sounds, script)
+must exist with exactly that name and path. For example, if mod.json says "style.css",
+the file must be style.css, not styles.css or theme.css.
+
+--- mod.json ---
+
+{
+  "id": "my-mod",
+  "name": "My Mod",
+  "version": "1.0",
+  "author": "your name",
+  "description": "One or two sentences.",
+  "type": "look",
+  "icon": "icon.png",
+  "style": "style.css",
+  "sounds": { "click": "sounds/click.wav" }
+}
+
+  id           lowercase letters, numbers and dashes, starting with a letter or number,
+               up to 40 characters. The same id in a later version updates the mod.
+  name         up to 40 characters
+  version      like "1.0" or "2.3.1"
+  author       text
+  description  up to 300 characters
+  type         "look" (a look pack: CSS, pictures, sounds, no code) or
+               "script" (a script mod: JavaScript, see below)
+  icon         optional, a square picture, 128 x 128 looks best
+  style        look packs: the .css file (optional if the mod only changes sounds)
+  sounds       look packs, optional: which sounds to replace (see SOUNDS)
+  script       script mods: one .js file, or a list of up to 10 files run in order
+  permissions  script mods: a list (see SCRIPT MODS)
+
+--- LOOK PACKS: THE CSS FILE ---
+
+The style is a normal CSS file (not JSON). The simplest way to restyle PixelParfait is
+to set its CSS variables. Light mode goes in :root, dark mode in html[data-theme=dark].
+Always give both, so the mod looks right in both modes.
+
+These are the default values, to show what each variable looks like:
+
+:root {
+  --ink:#0b2a4a; --ink2:#1d4470;
+  --sky:linear-gradient(180deg,#0a63c4 0%,#2f9be8 34%,#9fe2f8 60%,#bdee8c 80%,#56b02c 100%);
+  --panel:linear-gradient(180deg,rgba(255,255,255,.86),rgba(255,255,255,.62));
+  --panel-b:rgba(255,255,255,.9);
+  --panel-sh:inset 0 1px 0 #fff,0 6px 18px rgba(0,50,110,.3);
+  --card:linear-gradient(180deg,rgba(255,255,255,.96),rgba(214,240,255,.88));
+  --card-b:#fff; --card-sh:0 3px 8px rgba(0,50,100,.22);
+  --gloss:linear-gradient(180deg,#2a7fd6 0%,#1263bd 49%,#084d9f 50%,#1160b8 100%);
+  --gloss-b:#06428c;
+  --gloss-sh:inset 0 1px 0 rgba(255,255,255,.65),0 2px 6px rgba(0,50,110,.35);
+  --btn:linear-gradient(180deg,#fff 0%,#eaf6ff 49%,#cfe9fb 50%,#eef8ff 100%);
+  --btn-b:#7fb4de; --btn-ink:#0b2a4a;
+  --field:#fff; --field-b:#06428c; --field-ink:#0b2a4a; --field-ph:#4a6682;
+  --tile-sh:0 3px 8px rgba(0,50,100,.35); --glow:#19c8ff; --pink:#c2185b;
+  --accent:#1263bd; --bub:1;
+  --tab-on:linear-gradient(180deg,#fff,rgba(255,255,255,.86));
+  --tab-off:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.4));
+  --tab-off-b:rgba(255,255,255,.7);
+}
+html[data-theme=dark] {
+  --ink:#e8f4ff; --ink2:#9fd0ff;
+  --sky:linear-gradient(180deg,#020a22 0%,#05215a 38%,#0a4a80 66%,#0b5a52 86%,#093c1e 100%);
+  --panel:linear-gradient(180deg,rgba(12,34,78,.88),rgba(5,18,48,.78));
+  --panel-b:rgba(120,200,255,.55);
+  --panel-sh:inset 0 1px 0 rgba(160,215,255,.4),0 6px 18px rgba(0,0,0,.5);
+  --card:linear-gradient(180deg,rgba(34,78,140,.95),rgba(12,38,86,.95));
+  --card-b:rgba(120,200,255,.55); --card-sh:0 3px 8px rgba(0,0,0,.4);
+  --btn:linear-gradient(180deg,#2c5c9c 0%,#17407c 49%,#0c2c62 50%,#173f7a 100%);
+  --btn-b:#5fa8e0; --btn-ink:#e8f4ff;
+  --field:#071a40; --field-b:#5fa8e0; --field-ink:#e8f4ff; --field-ph:#9fc4ea;
+  --tile-sh:0 3px 10px rgba(0,0,0,.55); --pink:#ff8fba; --accent:#4db8ff; --bub:.55;
+  --tab-on:linear-gradient(180deg,rgba(30,62,120,.95),rgba(12,34,78,.88));
+  --tab-off:linear-gradient(180deg,rgba(12,34,78,.6),rgba(5,18,48,.5));
+  --tab-off-b:rgba(120,200,255,.35);
+}
+(Dark mode keeps --gloss, --gloss-b, --gloss-sh and --glow from light mode unless the
+mod sets them again.)
+
+What they are:
+  --sky                 the background behind everything
+  --ink, --ink2         main text, quieter text
+  --panel, --panel-b, --panel-sh   the big glass panels, their edge, their shadow
+  --card, --card-b, --card-sh      cards (settings, menus, dialogs), edge, shadow
+  --gloss, --gloss-b, --gloss-sh   the glossy top bar and selected buttons
+  --btn, --btn-b, --btn-ink        ordinary buttons, their edge, their text
+  --field, --field-b, --field-ink, --field-ph   text fields, edge, text, placeholder
+  --glow                the glow around selected things
+  --accent              links and highlights
+  --pink                the favorite hearts
+  --tile-sh             the shadow under thumbnails
+  --bub                 strength of the floating bubbles and the light flare, 0 to 1
+  --tab-on, --tab-off, --tab-off-b   tabs
+
+Rules for a good look pack:
+  - Keep text readable: --ink must contrast strongly with --panel and --card, and
+    --btn-ink with --btn.
+  - The glossy look comes from a gradient with a hard step at 49% / 50%, like --gloss.
+  - The background layer is the element #bg. A mod may add decoration with #bg::before
+    and #bg::after (position:absolute; inset:0; pointer-events:none), using pictures
+    from the mod folder, for example: background:url(images/stars.png).
+  - Animations are allowed but must be slow and gentle. PixelParfait turns them off
+    for people who chose "reduce motion", so nothing may depend on them.
+  - Pictures and fonts must be files in the folder. Fonts use @font-face with a
+    relative url(), for example url(fonts/myfont.woff2).
+  - Prefer the variables. Restyling other parts with plain CSS is allowed, but don't
+    hide buttons or change the layout, sizes or positions of the controls.
+
+--- SOUNDS ---
+
+PixelParfait has exactly nine sounds. These are their keys (they are names, not file
+names). A mod can replace any of them in mod.json "sounds", mapping a key to a file in
+the mod folder. The files can be named anything. Use .wav, .mp3 or .ogg.
+
+  key        when it plays                                       default length
+  startup    PixelParfait opens                                  about 3 s
+  open       a photo or video opens in the viewer                about 1 s
+  click      selecting something or pressing a button            under 0.1 s
+  hover      the pointer moves onto a button (must be very quiet) under 0.1 s
+  favorite   a photo or video becomes a favorite                 about 1.4 s
+  trash      something goes to the Trash                         about 0.3 s
+  switch     switching view, tab or sidebar page                 about 0.2 s
+  hide       something is moved into Hidden                      about 1.1 s
+  unlock     Hidden is unlocked with the code                    about 1.2 s
+
+There is no "back", "slider", "tab_open", "delete" or "open_image" sound; use the keys
+above. Keep sounds short, soft, with no click at the start or the end (fade in and out),
+and no louder than a gentle interface sound. The user's volume setting still applies.
+Mono, 44100 Hz .wav is ideal.
+
+--- SCRIPT MODS (only if my idea needs new features) ---
+
+A script mod has "type": "script", a "script" file and "permissions". It runs sealed off
+in a sandboxed frame. It cannot use the internet, cannot see PixelParfait's page, and
+cannot touch the things in Hidden. It works only on the photos in view.
+
+Permissions (list only what is needed):
+  "ui"        add buttons, shortcuts, toasts and a details panel
+  "photos"    see the photos in view (names, dates, sizes)
+  "details"   read photo details (camera, lens, exposure)
+  "pixels"    get the photo pixels, for filters and effects
+  "copies"    save edited copies (never changes originals)
+  "organize"  favorite, add to albums, rename, move
+  "trash"     send to the Trash
+
+It talks to PixelParfait only through the global object PP. Every call returns a
+promise:
+  PP.addButton({ id, label, icon, place, tip })   place: "top" | "viewer" | "selection"
+      icon: grid image video heart plus folder play info sun moonf refresh eyeon key copy
+            edit check x search rotate flip crop scissors film dice star puzzle left right
+            speaker sliders.  Up to 6 buttons.  label up to 24 characters.
+  PP.removeButton(id)
+  PP.addShortcut({ key, id })        Alt + one letter or number
+  PP.toast(text)
+  PP.setPanel({ title, rows })       rows: up to 12 pairs [["Label","Value"]]; null removes
+  PP.view()                          { view, title, count }
+  PP.items({ kind: "image" | "video" })   [{ id, name, kind, date, size, duration,
+                                            favorite, folder }]  (date in seconds)
+  PP.current()   PP.selection()   PP.open(id)
+  PP.details(id)                     { name, size, width, height, taken, duration,
+                                       camera, lens, exposure, aperture, iso }
+  PP.pixels(id, maxSize)             a Blob, 64 to 4096 px (1024 by default)
+  PP.saveCopy(id, blob, word)        saves "name_word.png" next to the original
+  PP.favorite(ids, true|false)   PP.addToAlbum(ids, "Album")   PP.rename(id, "New")
+  PP.move(ids, folderPath)       PP.trash(ids)   (up to 200)
+  PP.store.get()   PP.store.set(value)       any JSON, up to 64 KB, no permission needed
+  PP.on('ready' | 'button' | 'shortcut' | 'view' | 'open' | 'close' | 'selection', fn)
+Script mods cannot draw their own HTML: their interface is buttons, toasts and the panel.
+A mod that throws while starting, throws 10 errors in a minute, or stops answering for
+12 seconds is switched off.
+
+--- WHAT TO GIVE ME ---
+
+1. A short description of what you made.
+2. The full folder tree.
+3. The complete content of every text file (mod.json, style.css, main.js...). No
+   placeholders, no "add the rest here".
+4. For pictures and sounds: if you can't hand me the actual files, write ONE Python 3
+   script that uses only the standard library (wave, struct, math, zlib, os - no pip
+   installs) and creates every picture (.png) and sound (.wav) in the right place in
+   the mod folder when I run it inside that folder (on Windows: py make_files.py).
+   It may stay in the folder afterwards; PixelParfait ignores it.
+   The icon must be a 128 x 128 .png.
+5. Short steps: make the folder, add the files, run the script if there is one, then
+   Settings > Mods > "Install from a folder". Don't give zip or PowerShell commands.
+
+Check before answering: the manifest is mod.json; the sound keys are only the nine above;
+every file name in mod.json and in the CSS matches a file you listed, letter for letter;
+both light and dark mode are styled; and nothing loads from the internet.
+
+MY IDEA: ...
+
+==================== COPY TO HERE ====================

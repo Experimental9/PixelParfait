@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PixelParfait</title>
+<link rel="icon" href="/static/logo.svg">
+<link rel="stylesheet" href="/static/app.css">
+<script nonce="__NONCE__">window.PP_TOKEN = "__TOKEN__";</script>
+</head>
+<body>
+<div id="bg" aria-hidden="true"><i class="bub b1"></i><i class="bub b2"></i><i class="bub b3"></i><i class="flare"></i></div>
+
+<div id="modframes" hidden></div>
+<div id="app">
+  <header id="top">
+    <div class="brand"><img src="/static/logo.svg" alt="" width="30" height="30"><span class="bname">PixelParfait<small class="by">by <span lang="ja">009ヤンン</span></small></span></div>
+    <div class="seg" role="tablist" aria-label="View">
+      <button class="segb" role="tab" data-view="library" data-snd="switch">Library</button>
+      <button class="segb" role="tab" data-view="folders" data-snd="switch">Folders</button>
+    </div>
+    <i class="tsep" aria-hidden="true"></i>
+    <div id="tabs" aria-label="Tabs"></div>
+    <label class="search" title="Search (Ctrl+F)"><span data-ico="search"></span><input id="search" type="search" placeholder="Search photos and videos" aria-label="Search photos and videos" autocomplete="off"></label>
+    <div class="theme" role="group" aria-label="Theme">
+      <button class="tside moon" id="themeMoon" aria-label="Switch to dark mode" data-snd="switch"><span data-ico="moonf"></span></button>
+      <button class="ttrack" id="themeTrack" aria-label="Theme switch. Click a side or drag" data-snd="none"><span class="tknob" id="themeKnob"></span></button>
+      <button class="tside sun" id="themeSun" aria-label="Switch to light mode" data-snd="switch"><span data-ico="sun"></span></button>
+    </div>
+  </header>
+
+  <div id="body">
+    <nav id="side" class="panel" aria-label="Navigation"></nav>
+    <div id="mainwrap">
+    <main id="main" class="panel">
+      <div id="head"></div>
+      <div id="scroll" tabindex="-1">
+        <div id="content"></div>
+        <div id="sentinel"></div>
+      </div>
+      <div id="selbar" hidden></div>
+      <i class="bub m1" aria-hidden="true"></i><i class="bub m2" aria-hidden="true"></i><i class="bub m3" aria-hidden="true"></i>
+    </main>
+    </div>
+
+    <section id="viewer" class="panel" hidden aria-label="Viewer">
+      <div class="vtop">
+        <button class="btn" id="vBack" data-snd="switch"><span data-ico="left"></span>Back</button>
+        <button class="vname" id="vName" title="Click to rename"></button>
+        <span class="vcount" id="vCount"></span>
+        <div class="grow"></div>
+        <div class="bar dock" id="vDock">
+          <button class="btn lite" id="dFav" data-tip="Favorite (F)" aria-label="Favorite" data-snd="none"><span data-ico="heart"></span><span class="t">Favorite</span></button>
+          <button class="btn lite" id="dAlbum" data-tip="Add to album" aria-label="Add to album"><span data-ico="plus"></span><span class="t">Add to album</span></button>
+          <button class="btn lite img-only" id="dRotate" data-tip="Rotate" aria-label="Rotate"><span data-ico="rotate"></span><span class="t">Rotate</span></button>
+          <button class="btn lite img-only" id="dCrop" data-tip="Crop" aria-label="Crop"><span data-ico="crop"></span><span class="t">Crop</span></button>
+          <button class="btn lite" id="dSlide" data-tip="Slideshow" aria-label="Slideshow"><span data-ico="play"></span><span class="t">Slideshow</span></button>
+          <button class="btn lite" id="dHide" data-tip="Hide (H)" aria-label="Hide" data-snd="none"><span data-ico="eyeoff"></span><span class="t">Hide</span></button>
+          <button class="btn danger" id="dTrash" data-tip="Trash (Delete)" aria-label="Trash" data-snd="none"><span data-ico="trash"></span><span class="t">Trash</span></button>
+        </div>
+        <button class="btn tog" id="vControls" data-tip="Filmstrip" aria-label="Filmstrip" aria-pressed="true"><span data-ico="film"></span><span class="t">Filmstrip</span></button>
+        <button class="btn tog" id="vDetailsBtn" data-tip="Details (I)" aria-label="Details" aria-pressed="false"><span data-ico="info"></span><span class="t">Details</span></button>
+        <button class="btn" id="vFull" data-tip="Full screen (Enter)" aria-label="Full screen"><span data-ico="full"></span><span class="t">Full screen</span></button>
+      </div>
+      <div class="vmid">
+        <div class="vstagewrap">
+          <button class="round nav" id="vPrev" aria-label="Previous" data-snd="none"><span data-ico="left"></span></button>
+          <div class="vstage" id="vStage">
+            <img id="vImg" alt="" draggable="false">
+            <video id="vVid" playsinline preload="metadata"></video>
+            <div class="vmsg" id="vMsg" hidden></div>
+            <div class="cropwrap" id="cropWrap" hidden><canvas id="cropCanvas"></canvas><div class="cropbox" id="cropBox"><i class="g v1"></i><i class="g v2"></i><i class="g h1"></i><i class="g h2"></i><b class="h nw" data-h="nw"></b><b class="h ne" data-h="ne"></b><b class="h sw" data-h="sw"></b><b class="h se" data-h="se"></b></div></div>
+          </div>
+          <button class="round nav" id="vNext" aria-label="Next" data-snd="none"><span data-ico="right"></span></button>
+        </div>
+        <aside class="vdetails card" id="vDetails" hidden aria-label="Details"></aside>
+      </div>
+      <div class="vlow" id="vLow">
+        <div class="bar transport" id="vTransport" hidden>
+          <button class="btn lite skip" id="tBack" aria-label="Back 10 seconds" data-tip="Back 10 s (J)"><span data-ico="skipb"></span>10</button>
+          <button class="round lite" id="tPlay" aria-label="Play or pause" data-tip="Play / pause (Space)"><span data-ico="play"></span></button>
+          <button class="btn lite skip" id="tFwd" aria-label="Forward 10 seconds" data-tip="Forward 10 s (L)">10<span data-ico="skipf"></span></button>
+          <span class="ttime" id="tTime">0:00 / 0:00</span>
+          <input type="range" id="tSeek" min="0" max="1000" value="0" aria-label="Position in video">
+          <div class="vol" id="tVolWrap"><button class="round lite" id="tMute" aria-label="Mute" data-tip="Mute (M)"><span data-ico="speaker"></span></button><input type="range" id="tVol" min="0" max="100" value="100" aria-label="Video volume"></div>
+          <button class="round toggle" id="tLoop" aria-pressed="false" aria-label="Loop" data-tip="Loop: off"><span data-ico="loop"></span></button>
+          <button class="round toggle" id="tNext" aria-pressed="false" aria-label="Auto-play next video" data-tip="Auto-play next: off"><span data-ico="nextv"></span></button>
+          <div class="speedwrap"><button class="btn lite" id="tSpeed" aria-haspopup="true" aria-expanded="false" data-tip="Speed"><span data-ico="gauge"></span><span id="tSpeedV">1x</span></button><div class="speed card" role="group" aria-label="Speed" hidden><button class="pill" data-speed="2">2x</button><button class="pill" data-speed="1.5">1.5x</button><button class="pill on" data-speed="1">1x</button><button class="pill" data-speed="0.5">0.5x</button></div></div>
+          <button class="btn lite" id="tTrim"><span data-ico="scissors"></span>Trim</button>
+          <button class="round lite" id="tFull" aria-label="Exit full screen" data-tip="Exit full screen (Esc)"><span data-ico="unfull"></span></button>
+        </div>
+        <div class="card trim" id="trimPanel" hidden>
+          <div class="triminfo"><b id="trimKeep">Keep 0:00 to 0:00</b><span id="trimLen">New length 0:00</span></div>
+          <div class="trimbar" id="trimBar"><div class="frames" id="trimFrames"></div><i class="dim l" id="trimDimL"></i><i class="dim r" id="trimDimR"></i><div class="trimsel" id="trimSel"><b class="th a" data-th="a" role="slider" aria-label="Start of the part to keep" tabindex="0"></b><b class="th b" data-th="b" role="slider" aria-label="End of the part to keep" tabindex="0"></b></div></div>
+          <button class="btn" id="trimCancel">Cancel</button>
+          <button class="btn good" id="trimSave">Save as new copy</button>
+        </div>
+        <div class="bar cropbar" id="cropBar" hidden>
+          <span class="lbl">Shape</span>
+          <button class="pill on" data-ratio="free">Free</button><button class="pill" data-ratio="orig">Original</button><button class="pill" data-ratio="1">1:1</button><button class="pill" data-ratio="1.3333">4:3</button><button class="pill" data-ratio="1.7778">16:9</button>
+          <i class="sep"></i>
+          <button class="pill" id="cropRot"><span data-ico="rotate"></span>Rotate</button>
+          <button class="pill" id="cropFlip"><span data-ico="flip"></span>Flip</button>
+          <i class="sep"></i>
+          <span class="lbl" id="cropSize"></span>
+          <button class="btn" id="cropCancel">Cancel</button>
+          <button class="btn good" id="cropSave">Save as new copy</button>
+        </div>
+        <div class="film" id="vFilm"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="tint" aria-hidden="true"></div>
+<div id="menu" class="menu card" hidden role="menu"></div>
+<div id="modal" hidden><form class="card dialog" id="dialog"><h2 id="dlgTitle"></h2><input id="dlgInput" type="text" autocomplete="off"><div class="row"><button type="button" class="btn" id="dlgCancel">Cancel</button><button type="submit" class="btn primary" id="dlgOk">OK</button></div></form></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<script src="/static/app.js"></script>
+<script src="/static/settings.js"></script>
+<script src="/static/mods.js"></script>
+</body>
+</html>
