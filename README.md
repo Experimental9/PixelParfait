@@ -87,16 +87,16 @@ Made a mod? Share it in [Discussions](https://github.com/Experimental9/PixelParf
 
 ## How it was made
 
-PixelParfait was made with AI, openly. **009Yann** had the idea and directed everything you see and
+PixelParfait was made with AI, openly. I (**009Yann**) had the idea and directed everything you see and
 hear: the look, the layout, the sounds, the features, and every decision about how it should work.
-He tested it on Windows and Linux Mint. The code, the tests and the guides were written by
-**Claude**, an AI assistant made by Anthropic, following his direction.
+I tested it on Windows and Linux Mint. The code, the tests, and the guides were written by
+**Claude**, an AI assistant made by Anthropic, following my direction.
 
 ## Feedback
 
 Found a bug, or have an idea? Open an [issue](https://github.com/Experimental9/PixelParfait/issues),
 or say hello in [Discussions](https://github.com/Experimental9/PixelParfait/discussions).
-Screenshots help a lot. Please say whether you use Windows or Linux.
+I read everything. Screenshots help a lot, and please say whether you use Windows or Linux.
 
 ## License
 
@@ -105,4 +105,4 @@ Some icons are based on [Lucide](https://lucide.dev) ([ISC License](THIRD-PARTY-
 
 Also by 009Yann: **NebulaNest**, an atmospheric, CRT-infused virtual desktop sanctuary that blends
 Y2K anime aesthetics, an interactive companion, and original retro arcade games.
-More of his work: [DeviantArt](https://www.deviantart.com/009yann).
+More of my work: [DeviantArt](https://www.deviantart.com/009yann).
