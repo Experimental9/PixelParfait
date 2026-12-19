@@ -29,7 +29,7 @@ PERMS = {
     "details": "Read photo details (camera, lens, exposure)",
     "pixels": "Look at the photos themselves, for filters and effects",
     "copies": "Save edited copies (new files; the originals are never changed)",
-    "organize": "Favorite, add to albums, rename and move",
+    "organize": "Favorite, add to albums, tag, rename and move",
     "trash": "Send to the Trash",
 }
 NEVER = ["Use the internet", "Open Hidden", "Delete anything for good, or touch files that are not photos or videos"]
@@ -333,6 +333,7 @@ class Mods:
                     newp = []
                 on = bool(st.get("on")) and not newp
                 m.update(on=on, error=st.get("error"), newPermissions=newp, order=st.get("order", 0),
+                         onAt=st.get("onAt") or st.get("order", 0),
                          approvedBefore=bool(st.get("seen")),
                          icon=("/mod/%s/%s" % (name, m["icon"])) if m.get("icon") else None,
                          stamp=self._stamp(folder))
@@ -423,6 +424,8 @@ class Mods:
                     shutil.rmtree(dest, ignore_errors=True)
             shutil.move(folder, dest)
             st = self._st(m["id"])
+            if not st.get("on"):
+                st["onAt"] = time.time()
             st.update(on=True, approved=list(m["permissions"]), error=None, seen=True)
             self._save()
         return m["id"]
@@ -471,6 +474,8 @@ class Mods:
                 if approve:
                     st["approved"] = list(m["permissions"])
                 st["seen"] = True
+            if on and not st.get("on"):
+                st["onAt"] = time.time()     # look packs: the one switched on last wins where two change the same thing
             st.update(on=bool(on), error=None if on else st.get("error"))
             self._save()
 

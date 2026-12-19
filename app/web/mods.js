@@ -14,10 +14,11 @@ const PERM_SHORT = { ui: 'Adds buttons and panels', photos: 'Sees the photos you
   pixels: 'Looks at the photos', copies: 'Saves edited copies', organize: 'Organizes photos', trash: 'Can send to the Trash' };
 const PERM_ICON = { ui: 'grid', photos: 'image', details: 'info', pixels: 'eyeon', copies: 'copy', organize: 'folder', trash: 'trash' };
 const NEEDS = {
-  addButton: 'ui', removeButton: 'ui', addShortcut: 'ui', toast: 'ui', setPanel: 'ui',
+  addButton: 'ui', removeButton: 'ui', addShortcut: 'ui', toast: 'ui', setPanel: 'ui', form: 'ui', formPreview: 'ui',
   view: 'photos', items: 'photos', current: 'photos', selection: 'photos', open: 'photos',
   details: 'details', pixels: 'pixels', saveCopy: 'copies',
-  favorite: 'organize', addToAlbum: 'organize', rename: 'organize', move: 'organize', trash: 'trash',
+  tags: 'photos', tag: 'organize', untag: 'organize',
+  favorite: 'organize', addToAlbum: 'organize', rename: 'organize', renameAll: 'organize', move: 'organize', trash: 'trash',
   storeGet: null, storeSet: null,
 };
 Object.assign(ICONS, {
@@ -38,10 +39,20 @@ async function rawPost(path, body) {
   return j;
 }
 function unloadMods() {
+  if (MODS.form) MODS.form.done(null);
   for (const rec of MODS.recs.values()) rec.frame.remove();
   MODS.recs.clear(); MODS.keyOwners.clear();
   MODS.looks.forEach(l => l.remove()); MODS.looks = [];
+  document.documentElement.classList.remove('noscene');
   if (Snd.base) Snd.buf = { ...Snd.base };
+}
+// A look pack that changes the colours brings its own scenery, so the hills, clouds and sun step aside,
+// unless the pack sets --scene: 1.
+function sceneCheck(links) {
+  const root = document.documentElement;
+  if (!links.length) return root.classList.remove('noscene');
+  Promise.all(links.map(l => l.sheet ? 1 : new Promise(r => { l.addEventListener('load', r, { once: true }); l.addEventListener('error', r, { once: true }); setTimeout(r, 3000); })))
+    .then(() => root.classList.toggle('noscene', links.some(l => l.isConnected) && getComputedStyle(root).getPropertyValue('--scene').trim() !== '1'));
 }
 async function loadMods() {
   const info = MODS.info = await api('/api/mods');
@@ -51,12 +62,14 @@ async function loadMods() {
   if (MODS.safe) {
     MODS.notice = true; modsDecorateAll(); renderNotice();
     api('/api/mods/ready', {}).catch(() => {});
+    Snd.loaded.then(() => Snd.openGate());
     return;
   }
   const on = info.mods.filter(m => m.on && !m.broken);
   await Snd.loaded;
   if (!Snd.base) Snd.base = { ...Snd.buf };
-  for (const m of on.filter(x => x.type === 'look')) {
+  // Look packs load in the order they were switched on: where two change the same thing, the last one wins.
+  for (const m of on.filter(x => x.type === 'look').sort((a, b) => (a.onAt || 0) - (b.onAt || 0))) {
     if (m.style) {
       const l = document.createElement('link');
       l.rel = 'stylesheet'; l.href = `/mod/${m.id}/${m.style}?v=${m.stamp}`; l.dataset.mod = m.id;
@@ -69,6 +82,8 @@ async function loadMods() {
       } catch (e) { modsLog(m.id, `Its sound "${v}" could not be played.`); }
     }
   }
+  Snd.openGate();                             // the look packs' sounds are in: the startup chime may play now
+  sceneCheck(MODS.looks);
   for (const m of on.filter(x => x.type === 'script')) {
     await api('/api/mods/loading', { id: m.id }).catch(() => {});
     await startFrame(m);
@@ -115,11 +130,26 @@ async function modCall(rec, name, args, seq) {
   if (need && !rec.perms.has(need)) return reply(false, `This mod does not have the "${need}" permission (${PERM_SHORT[need].toLowerCase()}). Add "${need}" to the permissions in its mod.json.`);
   try { reply(true, await MOD_API[name](rec, ...args)); } catch (err) { reply(false, err.message || err); }
 }
+async function modsTag(items, name, on) {
+  const n = txt(name, 40).replace(/#/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!n) throw new Error('Give the tag a name.');
+  let t = (S.st.tags || []).find(x => x.name.toLowerCase() === n.toLowerCase());
+  const paths = items.map(i => i.p);
+  if (!t && !on) return true;
+  if (!t) { const r = await api('/api/tag/create', { name: n, paths }); t = { id: r.id }; }
+  else await api(on ? '/api/tag/add' : '/api/tag/remove', { id: t.id, paths });
+  for (const it of items) { const had = it.t || []; it.t = on ? (had.includes(t.id) ? had : [...had, t.id]) : had.filter(x => x !== t.id); }
+  await refreshState();
+  tagRepaint();
+  if (S.view === 'library' && S.filter === 'tags') renderTags(true);
+  return true;
+}
 const txt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 const slugId = v => { const s = String(v || '').toLowerCase(); if (!/^[a-z0-9][a-z0-9-]{0,29}$/.test(s)) throw new Error('Ids are lowercase letters, numbers and dashes.'); return s; };
 // Mods only ever see and touch what is in view, and never anything from Hidden.
 const modsCanSee = () => (S.view === 'library' || S.view === 'folders') && !inHidden() && !(S.view === 'library' && S.filter === 'trash');
-const pub = it => ({ id: it.p, name: it.n, kind: it.k, date: it.m, size: it.s, duration: it.d || null, favorite: !!it.f, folder: dirName(it.p) });
+const pub = it => ({ id: it.p, name: it.n, kind: it.k, date: it.m, size: it.s, duration: it.d || null, favorite: !!it.f, folder: dirName(it.p),
+  tags: (it.t || []).map(id => (tagById(id) || {}).name).filter(Boolean) });
 function visible(ids, one) {
   if (!modsCanSee()) throw new Error('Nothing is in view for mods here.');
   const list = one ? [ids] : ids;
@@ -167,8 +197,9 @@ const MOD_API = {
     if (!modsCanSee()) return { view: S.view === 'settings' ? 'settings' : 'private', title: '', count: 0 };
     return { view: S.view, title: S.view === 'folders' ? S.folder : headTitle(), count: S.total };
   },
-  items(rec, f) {
+  async items(rec, f) {
     if (!modsCanSee()) return [];
+    if (f && f.all) await modsLoadAll();          // the whole list in view, not only the part on screen
     let list = S.items;
     if (f && (f.kind === 'image' || f.kind === 'video')) list = list.filter(i => i.k === f.kind);
     return list.slice(0, 5000).map(pub);
@@ -187,10 +218,16 @@ const MOD_API = {
     const keep = ['name', 'size', 'width', 'height', 'taken', 'duration', 'camera', 'lens', 'exposure', 'aperture', 'iso', 'kind'];
     return Object.fromEntries(keep.filter(k => d[k] != null).map(k => [k, d[k]]));
   },
-  async pixels(rec, id, max) {
+  async pixels(rec, id, max, at) {
     const it = visible(id, true);
-    if (it.k !== 'image') throw new Error('Pixels are for photos.');
     max = Math.max(64, Math.min(4096, +max || 1024));
+    if (it.k === 'video') {                 // a frame of a video: its cover, or the moment `at` (seconds; needs ffmpeg)
+      const t = at == null ? null : Math.max(0, Math.min(+at || 0, Math.max(0, (it.d || 1e9) - 0.1)));
+      if (t != null && !S.st.caps.ffmpeg) throw new Error('Frames from the middle of a video need ffmpeg. Without it, only the cover frame (no "at") can be read.');
+      const r = await fetch(thumbUrl(it, Math.min(max, 1024)) + (t != null ? '&at=' + t.toFixed(2) : ''));
+      if (!r.ok) throw new Error('That video could not be read.');
+      return await r.blob();
+    }
     const r = await fetch(max <= 1024 ? thumbUrl(it, max) : fileUrl(it));
     if (!r.ok) throw new Error('That photo could not be read.');
     return await r.blob();
@@ -213,12 +250,68 @@ const MOD_API = {
     await refreshState();
     return true;
   },
+  tags() { return (S.st.tags || []).map(t => ({ name: t.name, color: t.color, count: t.count })); },
+  // Put a tag on photos and videos in view (made if it doesn't exist), or take it off. Tags are matched by
+  // name in any letter case. Mods can't rename or delete tags: that stays with the user.
+  async tag(rec, ids, name) { return modsTag(visible(ids), name, true); },
+  async untag(rec, ids, name) { return modsTag(visible(ids), name, false); },
   async rename(rec, id, name) {
     const it = visible(id, true), n = txt(name, 120);
     if (!n || /[\\/:*?"<>|]/.test(n)) throw new Error('That is not a usable file name.');
     const r = await api('/api/rename', { path: it.p, name: n });
     await reload();
     return { id: r.path, name: baseName(r.path) };
+  },
+  // Many renames in one go, with one reload at the end. A name that is taken becomes "name (2)". Items
+  // that trade names with each other (renaming a set again) first get temporary names, so none collide.
+  async renameAll(rec, pairs) {
+    if (!Array.isArray(pairs) || !pairs.length || pairs.length > 500) throw new Error('Give a list of 1 to 500 [id, new name] pairs.');
+    const items = visible(pairs.map(p => Array.isArray(p) ? p[0] : null));
+    const names = pairs.map(p => txt(p[1], 120));
+    if (names.some(n => !n || /[\\/:*?"<>|]/.test(n))) throw new Error('One of the names is not a usable file name.');
+    const ext = it => { const i = it.n.lastIndexOf('.'); return i > 0 ? it.n.slice(i).toLowerCase() : ''; };
+    const finalName = (it, n) => n.toLowerCase().endsWith(ext(it)) ? n : n + ext(it);
+    const taken = new Set(items.map(it => it.n.toLowerCase()));
+    const clash = items.some((it, k) => { const f = finalName(it, names[k]).toLowerCase(); return f !== it.n.toLowerCase() && taken.has(f); });
+    const out = [], errors = [];
+    let paths = items.map(it => it.p);
+    try {
+      if (clash) {
+        const tag = Date.now().toString(36);
+        for (let k = 0; k < paths.length; k++) {
+          const r = await api('/api/rename', { path: paths[k], name: `~pp-${tag}-${k}${ext(items[k])}`, free: true });
+          paths[k] = r.path;
+        }
+      }
+      for (let k = 0; k < paths.length; k++) {
+        try {
+          const r = await api('/api/rename', { path: paths[k], name: names[k], free: true });
+          out.push({ from: items[k].p, id: r.path, name: baseName(r.path) });
+        } catch (e) { errors.push(`${items[k].n}: ${e.message}`); out.push({ from: items[k].p, id: paths[k], name: baseName(paths[k]), error: e.message }); }
+      }
+    } finally { await reload(); }
+    return { renamed: out.filter(o => !o.error).length, items: out, errors };
+  },
+  // A small dialog: up to 6 fields (text, switch, choice). While it is open, every change is sent to the mod
+  // as the 'form' event, and the mod may answer with PP.formPreview(lines). Resolves to the values, or null.
+  form(rec, spec) {
+    if (MODS.form) throw new Error('Another dialog is already open.');
+    spec = spec || {};
+    const fields = (Array.isArray(spec.fields) ? spec.fields : []).slice(0, 6).map(f => {
+      const id = slugId(f && f.id), type = ['text', 'switch', 'choice'].includes(f.type) ? f.type : 'text';
+      const options = type === 'choice' ? (Array.isArray(f.options) ? f.options : []).slice(0, 6).map(o => txt(o, 20)).filter(Boolean) : [];
+      let value = type === 'switch' ? !!f.value : type === 'choice' ? (options.includes(txt(f.value, 20)) ? txt(f.value, 20) : options[0]) : txt(f.value, 120);
+      return { id, type, label: txt(f.label, 40) || id, options, value };
+    });
+    if (!fields.length) throw new Error('A dialog needs at least one field.');
+    return modsFormOpen(rec, { title: txt(spec.title, 60) || rec.m.name, ok: txt(spec.ok, 24) || 'OK', note: txt(spec.note, 160), preview: !!spec.preview, fields });
+  },
+  formPreview(rec, lines) {
+    if (!MODS.form || MODS.form.rec !== rec) return false;
+    const box = $('#modForm .mfpv');
+    if (box) box.innerHTML = (Array.isArray(lines) ? lines.slice(0, 8) : []).map(l => Array.isArray(l)
+      ? `<div><s>${esc(txt(l[0], 80))}</s><b>${esc(txt(l[1], 120))}</b></div>` : `<div><b>${esc(txt(l, 160))}</b></div>`).join('');
+    return true;
   },
   async move(rec, ids, folder) {
     const items = visible(ids);
@@ -254,8 +347,18 @@ function modKill(rec, why) {
   toast(`"${rec.m.name}" stopped working and was switched off.`, true);
   if (S.view === 'settings' && SET.sec === 'mods') modsSettingsLoad();
 }
+// A mod is only blamed for pings that went unanswered while PixelParfait itself was awake and on time.
+// When the window was stuck, minimized (Chromium slows its timers down) or the computer slept, the
+// clock starts again instead: that pause was not the mod's fault.
+let modsWdLast = Date.now();
+const modsWdReset = now => { for (const rec of MODS.recs.values()) rec.lastPong = now; };
+document.addEventListener('visibilitychange', () => modsWdReset(Date.now()));
+window.addEventListener('pageshow', () => modsWdReset(Date.now()));
+document.addEventListener('resume', () => modsWdReset(Date.now()));
 setInterval(() => {
-  const now = Date.now();
+  const now = Date.now(), late = now - modsWdLast > 6000;
+  modsWdLast = now;
+  if (late || document.hidden) modsWdReset(now);
   for (const rec of [...MODS.recs.values()]) {
     if (!rec.started) continue;
     if (now - rec.lastPong > 12000) modKill(rec, 'It stopped responding, so it was switched off.');
@@ -295,6 +398,55 @@ function modsButtons(place) {
     h += `<button class="btn${place === 'viewer' ? ' lite' : ''} modbtn" data-mod="${esc(rec.m.id)}" data-mbtn="${esc(b.id)}" data-tip="${esc(b.tip || b.label)}" title="${esc(b.tip || b.label)}">${ico(b.icon)}<span class="t">${esc(b.label)}</span></button>`;
   return h;
 }
+// Loads the rest of the library list in view (up to 5,000), the same way scrolling down would.
+async function modsLoadAll() {
+  const gen = S.gen;
+  while (S.view === 'library' && S.filter !== 'trash' && S.items.length < S.total && S.items.length < 5000) {
+    const data = await api(`/api/library?filter=${enc(S.filter)}&sort=${S.sort}&q=${enc(S.q)}&offset=${S.items.length}&limit=${PAGE}`);
+    if (gen !== S.gen) throw new Error('The view changed while loading. Try again.');
+    if (!data.items.length) break;
+    S.items.push(...data.items); S.total = data.total;
+  }
+}
+function modsFormOpen(rec, spec) {
+  return new Promise(resolve => {
+    const box = document.createElement('div');
+    box.id = 'modForm';
+    box.innerHTML = `<div class="card dialog mform" role="dialog" aria-modal="true" aria-labelledby="mfT"><h2 id="mfT">${esc(spec.title)}</h2>`
+      + spec.fields.map(f => f.type === 'text'
+        ? `<label class="mfrow"><span>${esc(f.label)}</span><input data-f="${f.id}" type="text" maxlength="120" value="${esc(f.value)}" autocomplete="off"></label>`
+        : f.type === 'switch'
+        ? `<div class="mfrow mfinline"><span>${esc(f.label)}</span><button type="button" class="sw${f.value ? ' on' : ''}" role="switch" aria-checked="${f.value}" aria-label="${esc(f.label)}" data-f="${f.id}"></button></div>`
+        : `<div class="mfrow mfinline"><span>${esc(f.label)}</span><div class="hseg" role="radiogroup" aria-label="${esc(f.label)}" data-f="${f.id}">${f.options.map(o => `<button type="button" role="radio" aria-checked="${o === f.value}" class="${o === f.value ? 'on' : ''}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`).join('')
+      + (spec.preview ? '<div class="mfpv" aria-live="polite"></div>' : '')
+      + (spec.note ? `<small class="mfnote">${esc(spec.note)}</small>` : '')
+      + `<div class="row"><button type="button" class="btn" data-mf="cancel">Cancel</button><button type="button" class="btn primary" data-mf="ok">${esc(spec.ok)}</button></div>`
+      + `<div class="mfby">${ico('puzzle', 13)}${esc(rec.m.name)}</div></div>`;
+    document.body.append(box);
+    const values = () => Object.fromEntries(spec.fields.map(f => [f.id, f.value]));
+    let t = 0;
+    const changed = () => { clearTimeout(t); t = setTimeout(() => toMod(rec, { event: 'form', data: values() }), 120); };
+    const done = v => { clearTimeout(t); box.remove(); MODS.form = null; document.removeEventListener('keydown', key, true); resolve(v); };
+    const key = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); }
+      else if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); done(values()); }
+    };
+    MODS.form = { rec, done };
+    document.addEventListener('keydown', key, true);
+    box.addEventListener('input', e => { const f = spec.fields.find(x => x.id === e.target.dataset.f); if (f) { f.value = e.target.value.slice(0, 120); changed(); } });
+    box.addEventListener('click', e => {
+      const sw = e.target.closest('.sw[data-f]');
+      if (sw) { const f = spec.fields.find(x => x.id === sw.dataset.f); f.value = !f.value; sw.classList.toggle('on', f.value); sw.setAttribute('aria-checked', f.value); return changed(); }
+      const o = e.target.closest('[data-o]');
+      if (o) { const g = o.closest('[data-f]'), f = spec.fields.find(x => x.id === g.dataset.f); f.value = o.dataset.o;
+        $$('[data-o]', g).forEach(b => { const on = b === o; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); return changed(); }
+      const b = e.target.closest('[data-mf]'); if (b) done(b.dataset.mf === 'ok' ? values() : null);
+    });
+    box.addEventListener('pointerdown', e => { if (e.target === box) done(null); });
+    changed();
+    (box.querySelector('input') || box.querySelector('[data-mf=ok]')).focus();
+  });
+}
 function modsDecorate(where) {
   if (where === 'head') {
     $$('#head .modbtns').forEach(n => n.remove());
@@ -314,9 +466,12 @@ function modsDecorate(where) {
     $$('#vDetails .modpanel').forEach(n => n.remove());
     const box = $('#vDetails');
     if (!box || !V.details || !modsCanSee()) return;
-    for (const rec of MODS.recs.values()) if (rec.panel)
-      box.insertAdjacentHTML('beforeend', `<div class="modpanel"><h3>${ico('puzzle', 14)}${esc(rec.panel.title)}</h3>`
-        + rec.panel.rows.map(([k, v]) => `<div><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('') + '</div>');
+    const grow = $('#vDetails .grow');             // above Details' own buttons, so it's seen without scrolling
+    for (const rec of MODS.recs.values()) if (rec.panel) {
+      const h = `<div class="modpanel"><h3>${ico('puzzle', 14)}${esc(rec.panel.title)}</h3>`
+        + rec.panel.rows.map(([k, v]) => `<div><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('') + '</div>';
+      if (grow) grow.insertAdjacentHTML('beforebegin', h); else box.insertAdjacentHTML('beforeend', h);
+    }
   }
 }
 function modsDecorateAll() { ['head', 'viewer', 'selection', 'details'].forEach(modsDecorate); }
@@ -385,14 +540,92 @@ async function installModFile(file) {
   try { m = await rawPost('/api/mods/inspect', await file.arrayBuffer()); } catch (e) { return toast(`That mod can't be installed: ${e.message}`, true); }
   return installStaged(m);
 }
+/* ------------------------------------- two look packs changing the same thing */
+// Two packs that change the same sounds (or both change the colours) can't both be heard or seen: the one
+// switched on last wins. Switching on (or installing) a pack that clashes asks first; if both are kept,
+// each card says which one is used.
+const SND_NAMES = { startup: 'startup', open: 'open', click: 'click', hover: 'hover', favorite: 'favorite', trash: 'trash', switch: 'switch', hide: 'hide', unlock: 'unlock' };
+const lookOf = m => ({ style: !!m.style, sounds: Object.keys(m.sounds || {}) });
+const andList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+function packClashes(m, mods) {
+  if (m.type !== 'look') return [];
+  const a = lookOf(m);
+  return mods.filter(o => o.id !== m.id && o.on && !o.broken && o.type === 'look').map(o => {
+    const b = lookOf(o);
+    return { o, style: a.style && b.style, sounds: a.sounds.filter(k => b.sounds.includes(k)) };
+  }).filter(c => c.style || c.sounds.length);
+}
+function soundsText(keys) {
+  if (keys.length >= 9) return 'all 9 sounds';
+  if (keys.length <= 3) return `the ${andList(keys.map(k => SND_NAMES[k] || k))} sound${keys.length === 1 ? '' : 's'}`;
+  return `${keys.length} of the same sounds`;
+}
+function askClash(m, clashes) {
+  return new Promise(resolve => {
+    const anyStyle = clashes.some(c => c.style), anySound = clashes.some(c => c.sounds.length);
+    const sub = clashes.length > 1 ? 'Other packs are already on' : anyStyle && !anySound ? 'Another look pack is already on' : anySound && !anyStyle ? 'Another sound pack is already on' : 'Another pack is already on';
+    const lines = clashes.map(c => `<b>${esc(c.o.name)}</b> already changes ${c.style && c.sounds.length ? `the colours and ${soundsText(c.sounds)}` : c.style ? 'the colours and style' : soundsText(c.sounds)}.`).join(' ');
+    const only = anyStyle && anySound ? 'Only one of each can be used at a time.' : anyStyle ? 'Only one look can show at a time.' : 'Only one set can be heard at a time.';
+    const names = andList(clashes.map(c => c.o.name));
+    const w = document.createElement('div');
+    w.className = 'instwrap';
+    w.innerHTML = `<div class="card inst" id="clashCard" role="dialog" aria-modal="true" aria-label="Switch on ${esc(m.name)}?"><div class="top">${modIcon(m, 72)}<div><h2>Switch on ${esc(m.name)}?</h2>`
+      + `<div class="meta">${sub}</div></div></div><p><span>${lines} ${only}</span></p>`
+      + `<div class="row" style="flex-wrap:wrap"><button class="btn" data-cl="cancel">Cancel</button><button class="btn" data-cl="both">Keep both (${esc(m.name)} wins)</button>`
+      + `<button class="btn primary" data-cl="instead">${ico('check')}Use ${esc(m.name)} instead</button></div>`
+      + `<p style="margin:2px 0 0;font-size:12.5px;color:var(--ink2)"><span>"Use instead" switches ${esc(names)} off. You can switch ${clashes.length > 1 ? 'them' : 'it'} back on any time.</span></p></div>`;
+    document.body.append(w);
+    const done = v => { w.remove(); document.removeEventListener('keydown', key, true); resolve(v); };
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done('cancel'); } };
+    document.addEventListener('keydown', key, true);
+    w.addEventListener('click', e => { const b = e.target.closest('[data-cl]'); if (b) done(b.dataset.cl); else if (e.target === w) done('cancel'); });
+    $('[data-cl=instead]', w).focus();
+  });
+}
+// The lines on an on look pack's card: what of it is covered by packs switched on later, and what it covers.
+function clashLines(m, mods) {
+  if (m.type !== 'look' || !m.on) return '';
+  const a = lookOf(m), on = mods.filter(o => o.id !== m.id && o.on && !o.broken && o.type === 'look');
+  const later = on.filter(o => (o.onAt || 0) > (m.onAt || 0)), earlier = on.filter(o => (o.onAt || 0) <= (m.onAt || 0));
+  let h = '';
+  const lostSnd = a.sounds.filter(k => later.some(o => lookOf(o).sounds.includes(k)));
+  const lostStyle = a.style && later.some(o => o.style);
+  const by = later.filter(o => (lostStyle && o.style) || lookOf(o).sounds.some(k => lostSnd.includes(k)));
+  if (by.length) {
+    const parts = [lostStyle ? 'its colours' : '', lostSnd.length ? (lostSnd.length === a.sounds.length ? `all ${a.sounds.length} of its sound${a.sounds.length === 1 ? '' : 's'}` : `${lostSnd.length} of its ${a.sounds.length} sounds`) : ''].filter(Boolean);
+    const allGone = (!a.style || lostStyle) && lostSnd.length === a.sounds.length;
+    const pre = allGone ? (a.style && a.sounds.length ? 'Not used: ' : a.style ? 'Not seen: ' : 'Not heard: ') : '';
+    h += `<div class="errline info clash">${ico(lostStyle && !lostSnd.length ? 'sun' : 'speaker', 15)}${pre}${esc(andList(by.map(o => o.name)))} ${by.length > 1 ? 'are' : 'is'} also on and replace${by.length > 1 ? '' : 's'} ${andList(parts)}.</div>`;
+  }
+  const wonSnd = earlier.filter(o => lookOf(o).sounds.some(k => a.sounds.includes(k))), wonStyle = a.style ? earlier.filter(o => o.style) : [];
+  if (wonStyle.length || wonSnd.length) {
+    const keys = a.sounds.filter(k => wonSnd.some(o => lookOf(o).sounds.includes(k)));
+    const snd = keys.length > 3 && keys.length === a.sounds.length ? 'its sounds play' : keys.length <= 3 ? `its ${andList(keys.map(k => SND_NAMES[k] || k))} sound${keys.length === 1 ? ' plays' : 's play'}` : `${keys.length} of its sounds play`;
+    const parts = [wonStyle.length ? `its colours are used instead of ${andList(wonStyle.map(o => o.name + "'s"))}` : '',
+      wonSnd.length ? `${snd} instead of ${andList(wonSnd.map(o => o.name + "'s"))}` : ''].filter(Boolean);
+    const line = parts.join(', and ');
+    h += `<div class="errline info clash">${ico(wonStyle.length && !wonSnd.length ? 'sun' : 'speaker', 15)}${esc(line.charAt(0).toUpperCase() + line.slice(1))}.</div>`;
+  }
+  return h;
+}
 async function installStaged(m) {
   if (!MODS.info) MODS.info = await api('/api/mods');
+  const wasOn = !!(MODS.info.mods.find(x => x.id === m.id) || {}).on;
   const ok = await modCard(m, { title: 'Install a mod', okLabel: m.update ? 'Update' : 'Install', newOnes: m.newPermissions });
   if (!ok) return api('/api/mods/discard', { token: m.token }).catch(() => {});
   try {
     await api('/api/mods/install', { token: m.token });
     Snd.play('unlock');
     toast(`"${m.name}" ${m.update ? 'updated' : 'installed'}`);
+    if (!wasOn) {                               // it was just switched on: does it clash with a pack that is on?
+      const info = MODS.info = await api('/api/mods'), me = info.mods.find(x => x.id === m.id);
+      const clashes = me ? packClashes(me, info.mods) : [];
+      if (clashes.length) {
+        const pick = await askClash(me, clashes);
+        if (pick === 'cancel') await api('/api/mods/set', { id: m.id, on: false });
+        if (pick === 'instead') for (const c of clashes) await api('/api/mods/set', { id: c.o.id, on: false });
+      }
+    }
     await loadMods();
     if (S.view === 'settings' && SET.sec === 'mods') modsSettingsLoad();
   } catch (e) { fail(e); }
@@ -466,6 +699,7 @@ SECTIONS.mods = () => {
       + (chips ? `<div class="chips">${chips}</div>` : '')
       + (m.newPermissions.length && !m.on && m.approvedBefore ? `<div class="errline info">${ico('shield', 15)}It asks for new permissions. Switch it on to review them.</div>` : '')
       + (m.error && !m.on ? `<div class="errline">${ico('warn', 15)}${esc(m.error)}</div>` : '')
+      + clashLines(m, info.mods)
       + (m.on && MODS.safe ? `<div class="errline info">${ico('warn', 15)}Not running: PixelParfait started without mods.</div>` : '')
       + errs.map(x => `<div class="errline dev">${esc(x.msg)}${x.line ? ` (line ${x.line}${x.file ? ` of ${esc(x.file)}` : ''})` : ''}</div>`).join('')
       + `</div><div class="modside">${sw('mod:' + m.id, !!m.on, `aria-label="${esc(m.name)}"`)}<button class="btn" data-mrem="${esc(m.id)}">Remove</button></div></div>`;
@@ -490,7 +724,15 @@ $('#content').addEventListener('click', async e => {
       if (on && m.type === 'script' && m.newPermissions.length) {
         if (!await modCard(m, { title: 'Switch on', okLabel: 'Switch on', newOnes: m.approvedBefore ? m.newPermissions : [] })) return renderSettings();
         await api('/api/mods/set', { id, on: true, approve: true });
-      } else await api('/api/mods/set', { id, on });
+      } else {
+        const clashes = on ? packClashes(m, MODS.info.mods) : [];
+        if (clashes.length) {
+          const pick = await askClash(m, clashes);
+          if (pick === 'cancel') return renderSettings();
+          if (pick === 'instead') for (const c of clashes) await api('/api/mods/set', { id: c.o.id, on: false });
+        }
+        await api('/api/mods/set', { id, on });
+      }
       await loadMods(); return modsSettingsLoad();
     }
     if (sw1 && (sw1.dataset.sw === 'modsAsk' || sw1.dataset.sw === 'modsDev')) {

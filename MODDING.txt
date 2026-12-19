@@ -130,8 +130,13 @@ The variables:
   --accent              links and highlights
   --pink                the favorite hearts
   --tile-sh             the shadow under thumbnails
-  --bub                 how strong the bubbles and the light flare are (0 to 1)
-  --tab-on, --tab-off   tabs (--tab-off-b: the edge of tabs that are not open)
+  --bub                 no longer used (the bubbles were removed in Build 1.2)
+  --pick, --pick-ink    the selected item's white-to-aqua pill and its text (--pick-sh: its glow)
+  --sun, --cloud        the soft sun glow and the clouds
+  --hill-a, -b, -c      the two rolling hills, top colour to bottom colour
+
+The sky's sun, clouds and hills step aside when a pack that changes colours is on, so
+your own look shows on its own. To keep them (in your colours), add --scene: 1 to :root.
 
 The full list with PixelParfait's own values for light and dark is in AI-MOD-PROMPT.txt.
 The background is the element #bg. You can decorate it with #bg::before and #bg::after
@@ -156,6 +161,11 @@ anything, mod.json "sounds" says which file is which):
 Use .wav, .mp3 or .ogg. Keep them short and quiet, and fade them in and out so they
 don't click. The user's volume still applies.
 
+Two look packs at once: they mix fine when they change different things (one changes the
+colors, another the sounds). When both change the colors, or the same sounds, the one
+switched on last wins. PixelParfait asks first ("Use ... instead" or "Keep both"), and the
+cards in Settings > Mods say which one is used.
+
 
 5. SCRIPT MODS: PERMISSIONS
 ---------------------------
@@ -167,7 +177,7 @@ List only what your mod needs. Users see these in plain words before switching i
   "details"   Read photo details (camera, lens, exposure)
   "pixels"    Look at the photos themselves, for filters and effects
   "copies"    Save edited copies (new files; the originals are never changed)
-  "organize"  Favorite, add to albums, rename and move
+  "organize"  Favorite, add to albums, tag, rename and move
   "trash"     Send to the Trash
 
 What no mod can ever do, whatever it asks for:
@@ -206,13 +216,26 @@ User interface ("ui")
   PP.setPanel({ title, rows })    a small panel in the viewer's Details side panel.
                                    rows: up to 12 pairs, like [["Lens", "35 mm"]].
                                    PP.setPanel(null) removes it.
+  PP.form({ title, fields, ok, preview, note })
+                                   a small dialog. Up to 6 fields, each one of:
+                                     { id, type: "text", label, value }
+                                     { id, type: "switch", label, value: true/false }
+                                     { id, type: "choice", label, options: ["1","01"], value }
+                                   It returns the values ({ id: value, ... }) when the
+                                   person presses OK, or null for Cancel. With preview: true,
+                                   every change sends you the 'form' event with the values,
+                                   and you can answer with PP.formPreview(lines): up to 8
+                                   lines, each a text or an [old, new] pair (shown "old -> new").
 
 Photos ("photos")
   PP.view()        { view: "library" | "folders" | ..., title, count }
   PP.items(filter) the photos and videos in view. filter: { kind: "image" } or
-                   { kind: "video" }. Each one is:
-                   { id, name, kind, date, size, duration, favorite, folder }
-                   (date is in seconds since 1970; use new Date(date * 1000))
+                   { kind: "video" }, and add all: true for the whole list in view, not
+                   only the part loaded on screen (up to 5,000). Each one is:
+                   { id, name, kind, date, size, duration, favorite, folder, tags }
+                   (date is in seconds since 1970; use new Date(date * 1000);
+                   tags is a list of tag names, like ["summer", "beach"])
+  PP.tags()        every tag: [{ name, color, count }]
   PP.current()     the item open in the viewer, or null
   PP.selection()   the selected items
   PP.open(id)      opens that item in the viewer
@@ -224,6 +247,9 @@ Details ("details")
 Pixels ("pixels") and copies ("copies")
   PP.pixels(id, maxSize)       the photo as a Blob, at most maxSize pixels wide or high
                                (64 to 4096; 1024 if left out)
+  PP.pixels(id, maxSize, at)   for a video: one frame as a Blob (up to 1024). Leave "at"
+                               out for its cover frame, or give a moment in seconds
+                               (frames from the middle need ffmpeg; without it this fails)
   PP.saveCopy(id, blob, word)  saves your edited picture (a PNG, JPEG or WebP Blob)
                                next to the original, as "name_word.png" and so on.
                                Returns { id, name } of the new file.
@@ -240,7 +266,12 @@ Pixels ("pixels") and copies ("copies")
 Organize ("organize") and Trash ("trash")
   PP.favorite(ids, true | false)
   PP.addToAlbum(ids, "Album name")    makes the album if it doesn't exist yet
+  PP.tag(ids, "Tag name")             puts a tag on them; makes the tag if it doesn't exist yet
+  PP.untag(ids, "Tag name")           takes that tag off them
+                                      (mods can't rename or delete tags: that's the user's)
   PP.rename(id, "New name")           keeps the file's extension
+  PP.renameAll([[id, "New name"], ...]) up to 500 at once. A taken name gets " (2)".
+                                      Returns { renamed, items: [{ from, id, name }], errors }
   PP.move(ids, folderPath)            folderPath like an item's "folder"
   PP.trash(ids)                       up to 200 at a time; they go to the Trash
 
@@ -256,6 +287,7 @@ Events
   PP.on('open', item => ...)           an item opened in the viewer ("photos")
   PP.on('close', () => ...)            the viewer closed ("photos")
   PP.on('selection', items => ...)     the selection changed ("photos")
+  PP.on('form', values => ...)         the person changed something in your PP.form dialog
 
 
 7. WHEN SOMETHING GOES WRONG
