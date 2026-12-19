@@ -5,6 +5,29 @@
 const SET_NAV = [['appearance', 'sun', 'Appearance'], ['sounds', 'speaker', 'Sounds'], ['library', 'folder', 'Library'],
   ['viewer', 'play', 'Viewer & video'], ['hidden', 'eyeoff', 'Hidden'], ['storage', 'disk', 'Storage'],
   ['keys', 'kbd', 'Keyboard shortcuts'], ['about', 'info', 'About']];
+// Which chip draws the window: the graphics card, the one built into the processor, or the processor itself
+// (no graphics card at all, the hottest). Read once from WebGL.
+let DRAWER = null;
+function drawer() {
+  if (DRAWER) return DRAWER;
+  let raw = '';
+  try {
+    const gl = document.createElement('canvas').getContext('webgl');
+    const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    raw = gl ? String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : '';
+  } catch (e) { raw = ''; }
+  const soft = !raw || /llvmpipe|swiftshader|software|softpipe/i.test(raw);
+  let name = raw.replace(/^ANGLE \(/, '').replace(/\)$/, '').split(',').map(x => x.trim()).filter(x => x && !/^(OpenGL|Vulkan|Direct3D|D3D)/i.test(x) && !/^vs_|ps_/.test(x)).slice(-1)[0] || raw;
+  name = name.replace(/\s*\((radeonsi|LLVM|DRM)[^)]*\)/gi, '').replace(/\s*\(0x[0-9a-f]+\)/gi, '').trim();
+  DRAWER = { soft, name: soft ? 'The processor (no graphics card)' : name || 'Unknown', raw };
+  return DRAWER;
+}
+function drawerNote() {
+  if (drawer().soft) return 'No graphics card is being used, so the processor draws everything and runs hotter. On Linux, try starting PixelParfait with "Run with dedicated GPU".';
+  return /radeon\(tm\) graphics|radeon graphics|intel|uhd|iris|vega \d|integrated/i.test(drawer().raw) && !/rx\s?\d|arc a|geforce|rtx|gtx/i.test(drawer().raw)
+    ? 'This is the graphics chip inside the processor, so drawing warms the processor. If your PC has a separate graphics card, starting PixelParfait with "Run with dedicated GPU" keeps it cooler.'
+    : 'The graphics card does the drawing, which keeps the processor cool.';
+}
 const SND_LIST = [['startup', 'Startup chime', 'two-step chime'], ['open', 'Open photo or video', 'soft swell, warm chord'],
   ['click', 'Select and click', 'marble knock'], ['hover', 'Hover', 'low soft thud, very quiet'], ['favorite', 'Favorite', 'quick run up'],
   ['trash', 'Trash', 'bubble drop'], ['switch', 'Switch view', 'air and note'], ['hide', 'Hide', 'pocket swoosh'], ['unlock', 'Unlock Hidden', 'rising notes']];
@@ -26,8 +49,7 @@ const SECTIONS = {
       srow('Light or dark', 'Follow system matches Windows or Linux and changes with it.', seg('theme', [['light', 'Light'], ['dark', 'Dark'], ['system', 'Follow system']], mode))
       + srow('Theme animations', 'Night spreads in for dark mode, the sun rises for light mode.', sw('themeAnim', setOn('themeAnim', true))))
       + group('Motion',
-        srow('Floating bubbles', 'The soft bubbles drifting in the background.', sw('bubbles', setOn('bubbles', true)))
-        + srow('Reduce motion', 'Turns off zooms, drops and other movement everywhere. Good for slower PCs.', sw('reduceMotion', setOn('reduceMotion', false))))
+        srow('Reduce motion', 'Turns off zooms, drops and other movement everywhere. Good for slower PCs.', sw('reduceMotion', setOn('reduceMotion', false))))
       + group('Grid',
         srow('Default thumbnail size', 'Every folder and page remembers its own size and sort order. Pages you haven\'t changed start at this size, sorted Newest first. Ctrl + scroll wheel resizes a page quickly.', `<input type="range" min="110" max="320" value="${s.tile || 180}" data-range="tile" aria-label="Default thumbnail size">`)
         + srow('Forget each page\'s size and sort', 'Every page goes back to the default size and Newest first.', `<button class="btn" id="pvReset">${ico('refresh')}Reset all pages</button>`)
@@ -66,7 +88,9 @@ const SECTIONS = {
         srow('When a video ends', 'The same as the Loop and Auto-play buttons on the play bar.', seg('videoEnd', [['stop', 'Stop'], ['loop', 'Loop'], ['next', 'Play next']], end))
         + srow('Start videos muted', 'Every time PixelParfait starts.', sw('startMuted', setOn('startMuted', false)))
         + srow('Video volume', 'The same as the volume on the play bar.', `<input type="range" min="0" max="100" value="${s.videoVolume == null ? 80 : s.videoVolume}" data-range="videoVolume" aria-label="Video volume">`)
-        + srow('Skip buttons jump', 'The buttons beside play, and the J and L keys.', seg('skipSec', [[5, '5 s'], [10, '10 s'], [30, '30 s']], s.skipSec || 10)));
+        + srow('Skip buttons jump', 'The buttons beside play, and the ↓ ↑ keys (J and L work too).', seg('skipSec', [[5, '5 s'], [10, '10 s'], [30, '30 s']], s.skipSec || 10))
+        + (S.st.caps.win ? '' : srow('Use the graphics card for videos', 'Smoother videos and a cooler, quieter PC. Changes take effect the next time PixelParfait starts. Turn off if videos show a black or green picture.', sw('gpuVideo', setOn('gpuVideo', true))))
+        + srow('Drawing the window with', drawerNote(), `<b class="gpuname">${esc(drawer().name)}</b>`));
   },
   hidden() {
     const hs = S.st.hidden || {};
@@ -105,11 +129,11 @@ const SECTIONS = {
       ['Search', 'Ctrl+F'], ['Go back', 'Backspace'], ['Hidden', 'Ctrl+H'], ['Clear selection', 'Esc'],
       ['Copy', 'Ctrl+C'], ['Cut', 'Ctrl+X'], ['Paste into this folder', 'Ctrl+V'], ['Bigger / smaller', 'Ctrl+scroll'],
       ['Drag to copy', 'Ctrl+drag'], ['Drag to move', 'Shift+drag']]))
-      + group('Viewer', grid([['Previous / next', '← →'], ['Favorite', 'F'], ['Hide', 'H'], ['Trash', 'Delete'], ['Full screen', 'Enter'], ['Details', 'I'], ['Back', 'Esc'], ['Rename', 'F2']]))
-      + group('Videos', grid([['Play / pause', 'Space'], [`Back / forward ${n} s`, 'J  L'], ['Mute', 'M'], ['Volume', '↑ ↓']]));
+      + group('Viewer', grid([['Previous / next', '← →'], ['Favorite', 'F'], ['Hide', 'H'], ['Trash', 'Delete'], ['Full screen', 'Enter'], ['Hide the full-screen bar', 'B'], ['Details', 'I'], ['Back', 'Esc'], ['Rename', 'F2']]))
+      + group('Videos', grid([['Play / pause', 'Space'], [`Back / forward ${n} s`, '↓  ↑'], ['Also back / forward', 'J  L'], ['Volume down / up', '−  +'], ['Mute', 'M']]));
   },
   about() {
-    return `<div class="card about"><img src="/static/logo.svg" alt=""><h2>PixelParfait</h2><div class="ver">Version ${esc(S.st.version || '1.0')}</div>`
+    return `<div class="card about"><img src="/static/logo.svg" alt=""><h2>PixelParfait</h2><div class="ver">Version ${esc(S.st.version || '1.0')}${S.st.build && S.st.build !== S.st.version ? ` · Build ${esc(S.st.build)}` : ''}</div>`
       + `<div class="by">by 009Yann · <span lang="ja">009ヤンン</span></div><p>A photo and video gallery for Windows and Linux.</p></div>`
       + group('Also by 009Yann', `<div class="srow also"><img class="appic" src="/static/nebulanest.png" alt=""><div class="tx"><b>NebulaNest</b><small>An atmospheric, CRT-infused virtual desktop sanctuary that blends Y2K anime aesthetics, an interactive companion, and original retro arcade games.</small></div></div>`)
       + `<div class="card sgroup credits"><h3>Credits</h3>`
@@ -118,6 +142,7 @@ const SECTIONS = {
       + srow('Built with', 'Python, Chromium, Pillow and ffmpeg', '')
       + srow('Sounds', 'Made for PixelParfait', '')
       + srow('Icons', 'Drawn for PixelParfait, some based on Lucide (ISC License)', '')
+      + srow('Font', 'Nunito by Vernon Adams and the Nunito Project Authors (SIL Open Font License)', '')
       + srow('License', 'Free and open source, under the MIT License (LICENSE.txt)', '') + '</div>';
   },
 };
@@ -167,9 +192,10 @@ function setSwitch(key, on, btn) {
     saveSettings({ rootsOff: [...off] }); afterPlaces();
   } else {
     saveSettings({ [key]: on });
-    if (['bubbles', 'reduceMotion', 'names'].includes(key)) applyLook();
+    if (['reduceMotion', 'names'].includes(key)) applyLook();
     if (key === 'film') applyFilm(on);
     if (key === 'hiddenSide') renderSide();
+    if (key === 'gpuVideo') toast('Close and reopen PixelParfait for this to take effect.');
   }
 }
 function setSeg(key, v) {

@@ -2,6 +2,7 @@
 """PixelParfait by 009Yann: starts the local engine and opens the app window."""
 import json
 import mimetypes
+mimetypes.add_type('font/ttf', '.ttf')   # Windows' own list may not know it
 import os
 import secrets
 import shutil
@@ -22,6 +23,7 @@ import backend as B  # noqa: E402
 import vault as VAULTMOD  # noqa: E402
 import mods as MODSMOD  # noqa: E402
 import jobs as JOBSMOD  # noqa: E402
+import joiner as JOINMOD  # noqa: E402
 
 WEB = os.path.join(HERE, "web")
 TOKEN = secrets.token_urlsafe(18)
@@ -29,6 +31,7 @@ STORE = None
 VAULT = None
 MODS = None
 JOBS = None
+JOIN = None
 # The window's own security rules: nothing on the page may reach the internet, and only scripts that
 # PixelParfait itself serves can run. Script mods get even stricter rules in their sealed frames.
 CSP_PAGE = ("default-src 'self'; script-src 'self' 'nonce-%s'; style-src 'self' 'unsafe-inline'; "
@@ -187,6 +190,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(STORE.details(arg("p")))
             if route == "/api/trashlist":
                 return self.send_json({"items": B.trash_list(), "total": len(B.trash_list())})
+            if route == "/api/join":
+                return self.send_json(JOIN.status())
             if route == "/api/job":
                 return self.send_json(STORE.jobs.get(arg("id"), {"state": "error", "error": "Unknown job"}))
             if route == "/api/mods":
@@ -209,7 +214,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(VAULT.listing(arg("filter", "all"), arg("sort", "new"), arg("q")))
             if route == "/file":
                 path = B.media_path(arg("p"))
-                return self.send_file(path, B.mime_of(path), cache=not B.in_vault(path))
+                # Videos are never kept in the window's cache: Chromium would otherwise copy pieces of every
+                # video watched into its profile folder, which is extra disk work that only grows.
+                keep = not B.in_vault(path) and B.kind_of(path) != "video"
+                return self.send_file(path, B.mime_of(path), cache=keep)
             if route == "/thumb":
                 path = B.media_path(arg("p"))
                 at = arg("at")
@@ -261,6 +269,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.hidden_post(route[len("/api/hidden/"):], data)
             if route.startswith("/api/mods/"):
                 return self.mods_post(route[len("/api/mods/"):], data)
+            if route == "/api/vlog":
+                video_log(data)
+                return self.send_json({"ok": True})
             if route == "/api/favorite":
                 S.favorite(data["paths"], bool(data.get("on")))
                 return self.send_json({"ok": True})
@@ -269,7 +280,7 @@ class Handler(BaseHTTPRequestHandler):
             if route == "/api/restore":
                 return self.send_json(B.trash_restore(S, data["names"]))
             if route == "/api/rename":
-                return self.send_json({"path": S.rename(data["path"], data["name"])})
+                return self.send_json({"path": S.rename(data["path"], data["name"], bool(data.get("free")))})
             if route == "/api/move":
                 return self.send_json(S.move(data["paths"], data["dest"]))
             if route == "/api/transfer/start":
@@ -304,6 +315,28 @@ class Handler(BaseHTTPRequestHandler):
             if route == "/api/album/remove":
                 S.album_remove(data["id"], data["paths"])
                 return self.send_json({"ok": True})
+            if route == "/api/tag/create":
+                tag = S.tag_create(data.get("name"), data.get("color"))
+                if data.get("paths"):
+                    S.tag_add(tag, data["paths"])
+                return self.send_json({"id": tag})
+            if route == "/api/tag/rename":
+                S.tag_rename(data["id"], data.get("name"))
+                return self.send_json({"ok": True})
+            if route == "/api/tag/color":
+                S.tag_color(data["id"], data.get("color"))
+                return self.send_json({"ok": True})
+            if route == "/api/tag/delete":
+                S.tag_delete(data["id"])
+                return self.send_json({"ok": True})
+            if route == "/api/tag/add":
+                S.tag_add(data["id"], data["paths"])
+                return self.send_json({"ok": True})
+            if route == "/api/tag/remove":
+                S.tag_remove(data["id"], data["paths"])
+                return self.send_json({"ok": True})
+            if route == "/api/tag/of":
+                return self.send_json({"tags": S.tags_of(list(data.get("paths") or []))})
             if route == "/api/crop":
                 return self.send_json({"path": S.crop(data["path"], data["x"], data["y"], data["w"], data["h"],
                                                       data.get("rot", 0), bool(data.get("flip")))})
@@ -320,6 +353,34 @@ class Handler(BaseHTTPRequestHandler):
             if route == "/api/storage/clear":
                 STORE.clear_thumbs()
                 return self.send_json(STORE.storage())
+            if route == "/api/join/start":
+                clips = []
+                for c in data.get("clips") or []:
+                    path = B.not_hidden(B.media_path(c["path"]))
+                    if B.kind_of(path) != "video":
+                        raise B.AppError("Only videos can be joined.")
+                    clips.append({"path": path, "start": c.get("start"), "end": c.get("end"), "speed": c.get("speed", 1)})
+                try:
+                    return self.send_json(JOIN.start(clips, data.get("fade"), data.get("sound", True)))
+                except JOINMOD.JoinError as exc:
+                    raise B.AppError(str(exc))
+            if route == "/api/join/cancel":
+                return self.send_json(JOIN.cancel())
+            if route == "/api/wallpaper":
+                path = B.norm(data["path"])
+                if B.in_vault(path):
+                    raise B.AppError("Hidden photos can't be a wallpaper.")
+                if B.kind_of(path) != "image":
+                    raise B.AppError("Only photos can be a wallpaper.")
+                try:
+                    return self.send_json(B.WALL.set_wallpaper(path, data.get("fit", "fill"), os.path.join(B.CONFIG_DIR, "wallpaper")))
+                except B.WALL.WallpaperError as exc:
+                    raise B.AppError(str(exc))
+            if route == "/api/reveal":
+                path = B.norm(data["path"])
+                if B.in_vault(path):
+                    raise B.AppError("Hidden items can't be shown in the file manager.")
+                return self.send_json(B.reveal_in_file_manager(path))
             if route == "/api/opentrash":
                 B.open_system_trash()
                 return self.send_json({"ok": True})
@@ -419,6 +480,41 @@ def find_browser():
     return None
 
 
+def video_log(data):
+    """Notes a video the viewer had trouble starting, so a rare problem can be looked into later.
+    Only the file name and the window's error are written, to video-problems.log in the settings folder."""
+    line = "%s  %s  %s  code %s  %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), str(data.get("what", ""))[:20],
+                                          str(data.get("name", ""))[:160], str(data.get("code", ""))[:4],
+                                          str(data.get("msg", ""))[:300].replace("\n", " "))
+    path = os.path.join(B.CONFIG_DIR, "video-problems.log")
+    try:
+        if os.path.exists(path) and os.path.getsize(path) > 65536:   # keep it small: drop the older half
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                keep = fh.read()[-32768:]
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(keep[keep.find("\n") + 1:])
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(line)
+    except OSError:
+        pass
+
+
+def gpu_video_on():
+    """Settings > Viewer > "Use the graphics card for videos" (on unless switched off)."""
+    try:
+        with open(os.path.join(B.CONFIG_DIR, "settings.json"), encoding="utf-8") as fh:
+            return json.load(fh).get("gpuVideo", True) is not False
+    except Exception:
+        return True
+
+
+# On Windows the window always decodes video on the graphics card. On Linux, Chromium only does that by
+# itself on Wayland; on X11 (Linux Mint's normal desktop) every frame is decoded by the CPU, which makes
+# long viewing hot, loud and less smooth. These ask for the graphics card (VA-API). If the driver can't
+# do it, Chromium quietly goes back to the CPU, so nothing breaks.
+LINUX_GPU_VIDEO = "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiVideoDecoder"
+
+
 def open_window(url):
     """Returns a process to wait on, or None when the window is not ours to track."""
     browser = find_browser()
@@ -427,6 +523,8 @@ def open_window(url):
         args = [browser, "--app=" + url, "--user-data-dir=" + profile, "--no-first-run",
                 "--no-default-browser-check", "--autoplay-policy=no-user-gesture-required",
                 "--window-size=1320,860", "--class=PixelPret", "--disable-features=Translate"]
+        if sys.platform.startswith("linux") and gpu_video_on():
+            args.append(LINUX_GPU_VIDEO)
         try:
             return subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError:
@@ -502,7 +600,7 @@ def inspect_in(info):
 
 
 def main():
-    global STORE, VAULT, MODS, JOBS
+    global STORE, VAULT, MODS, JOBS, JOIN
     nomods = "--no-mods" in sys.argv
     modfile = mod_argument()
     existing = running_info()
@@ -522,6 +620,7 @@ def main():
     VAULT = VAULTMOD.Vault(STORE)
     MODS = MODSMOD.Mods(safe=nomods)
     JOBS = JOBSMOD.Jobs(STORE)
+    JOIN = JOINMOD.Joiner(B.FFMPEG, B.FFPROBE, B.unique, STORE.ensure, B._NOWIN)
     server = Server(("127.0.0.1", port), Handler)
     port = server.server_address[1]
     url = "http://127.0.0.1:%d/?t=%s" % (port, TOKEN)

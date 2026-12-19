@@ -6,10 +6,11 @@
 <title>PixelParfait</title>
 <link rel="icon" href="/static/logo.svg">
 <link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/aero.css">
 <script nonce="__NONCE__">window.PP_TOKEN = "__TOKEN__";</script>
 </head>
 <body>
-<div id="bg" aria-hidden="true"><i class="bub b1"></i><i class="bub b2"></i><i class="bub b3"></i><i class="flare"></i></div>
+<div id="bg" aria-hidden="true"><i class="scene sun"></i><div class="scene stars"><i style="left:0%;top:0%;width:3px;height:3px;animation-delay:0.0s;animation-duration:2s"></i><i style="left:97%;top:37%;width:2px;height:2px;animation-delay:-0.3s;animation-duration:3s"></i><i style="left:94%;top:74%;width:2px;height:2px;animation-delay:-0.6s;animation-duration:4s"></i><i style="left:91%;top:11%;width:3px;height:3px;animation-delay:-0.9s;animation-duration:5s"></i><i style="left:88%;top:48%;width:2px;height:2px;animation-delay:-1.2s;animation-duration:2s"></i><i style="left:85%;top:85%;width:2px;height:2px;animation-delay:-1.5s;animation-duration:3s"></i><i style="left:82%;top:22%;width:3px;height:3px;animation-delay:-1.8s;animation-duration:4s"></i><i style="left:79%;top:59%;width:2px;height:2px;animation-delay:-2.1s;animation-duration:5s"></i><i style="left:76%;top:96%;width:2px;height:2px;animation-delay:-2.4s;animation-duration:2s"></i><i style="left:73%;top:33%;width:3px;height:3px;animation-delay:-2.7s;animation-duration:3s"></i><i style="left:70%;top:70%;width:2px;height:2px;animation-delay:-3.0s;animation-duration:4s"></i><i style="left:67%;top:7%;width:2px;height:2px;animation-delay:-3.3s;animation-duration:5s"></i><i style="left:64%;top:44%;width:3px;height:3px;animation-delay:-3.6s;animation-duration:2s"></i><i style="left:61%;top:81%;width:2px;height:2px;animation-delay:-3.9s;animation-duration:3s"></i><i style="left:58%;top:18%;width:2px;height:2px;animation-delay:-4.2s;animation-duration:4s"></i><i style="left:55%;top:55%;width:3px;height:3px;animation-delay:-4.5s;animation-duration:5s"></i><i style="left:52%;top:92%;width:2px;height:2px;animation-delay:-4.8s;animation-duration:2s"></i><i style="left:49%;top:29%;width:2px;height:2px;animation-delay:-5.1s;animation-duration:3s"></i><i style="left:46%;top:66%;width:3px;height:3px;animation-delay:-5.4s;animation-duration:4s"></i><i style="left:43%;top:3%;width:2px;height:2px;animation-delay:-5.7s;animation-duration:5s"></i><i style="left:40%;top:40%;width:2px;height:2px;animation-delay:-6.0s;animation-duration:2s"></i><i style="left:37%;top:77%;width:3px;height:3px;animation-delay:-6.3s;animation-duration:3s"></i><i style="left:34%;top:14%;width:2px;height:2px;animation-delay:-6.6s;animation-duration:4s"></i><i style="left:31%;top:51%;width:2px;height:2px;animation-delay:-6.9s;animation-duration:5s"></i><i style="left:28%;top:88%;width:3px;height:3px;animation-delay:-7.2s;animation-duration:2s"></i><i style="left:25%;top:25%;width:2px;height:2px;animation-delay:-7.5s;animation-duration:3s"></i></div><i class="scene cloud c1"></i><i class="scene cloud c2"></i><svg class="scene hills" viewBox="0 0 1280 420" preserveAspectRatio="none"><defs><linearGradient id="hillA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--hill-a)"/><stop offset="1" stop-color="var(--hill-b)"/></linearGradient><linearGradient id="hillB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--hill-b)"/><stop offset="1" stop-color="var(--hill-c)"/></linearGradient></defs><path d="M0 170 C220 90 420 120 640 170 C860 220 1060 120 1280 150 L1280 420 L0 420 Z" fill="url(#hillA)" opacity=".85"/><path d="M0 280 C260 210 520 250 760 270 C980 290 1140 220 1280 240 L1280 420 L0 420 Z" fill="url(#hillB)"/></svg><i class="flare"></i></div>
 
 <div id="modframes" hidden></div>
 <div id="app">
@@ -39,7 +40,6 @@
         <div id="sentinel"></div>
       </div>
       <div id="selbar" hidden></div>
-      <i class="bub m1" aria-hidden="true"></i><i class="bub m2" aria-hidden="true"></i><i class="bub m3" aria-hidden="true"></i>
     </main>
     </div>
 
@@ -77,16 +77,17 @@
       </div>
       <div class="vlow" id="vLow">
         <div class="bar transport" id="vTransport" hidden>
-          <button class="btn lite skip" id="tBack" aria-label="Back 10 seconds" data-tip="Back 10 s (J)"><span data-ico="skipb"></span>10</button>
+          <button class="btn lite skip" id="tBack" aria-label="Back 10 seconds" data-tip="Back 10 s (↓)"><span data-ico="skipb"></span>10</button>
           <button class="round lite" id="tPlay" aria-label="Play or pause" data-tip="Play / pause (Space)"><span data-ico="play"></span></button>
-          <button class="btn lite skip" id="tFwd" aria-label="Forward 10 seconds" data-tip="Forward 10 s (L)">10<span data-ico="skipf"></span></button>
+          <button class="btn lite skip" id="tFwd" aria-label="Forward 10 seconds" data-tip="Forward 10 s (↑)">10<span data-ico="skipf"></span></button>
           <span class="ttime" id="tTime">0:00 / 0:00</span>
           <input type="range" id="tSeek" min="0" max="1000" value="0" aria-label="Position in video">
-          <div class="vol" id="tVolWrap"><button class="round lite" id="tMute" aria-label="Mute" data-tip="Mute (M)"><span data-ico="speaker"></span></button><input type="range" id="tVol" min="0" max="100" value="100" aria-label="Video volume"></div>
+          <div class="vol" id="tVolWrap"><button class="round lite" id="tMute" aria-label="Mute" data-tip="Mute (M)"><span data-ico="speaker"></span></button><div class="vpop" id="tVolPop"><b id="tVolN" aria-hidden="true">100</b><input type="range" id="tVol" min="0" max="100" value="100" aria-label="Video volume"><small aria-hidden="true">M mutes</small></div></div>
           <button class="round toggle" id="tLoop" aria-pressed="false" aria-label="Loop" data-tip="Loop: off"><span data-ico="loop"></span></button>
           <button class="round toggle" id="tNext" aria-pressed="false" aria-label="Auto-play next video" data-tip="Auto-play next: off"><span data-ico="nextv"></span></button>
           <div class="speedwrap"><button class="btn lite" id="tSpeed" aria-haspopup="true" aria-expanded="false" data-tip="Speed"><span data-ico="gauge"></span><span id="tSpeedV">1x</span></button><div class="speed card" role="group" aria-label="Speed" hidden><button class="pill" data-speed="2">2x</button><button class="pill" data-speed="1.5">1.5x</button><button class="pill on" data-speed="1">1x</button><button class="pill" data-speed="0.5">0.5x</button></div></div>
           <button class="btn lite" id="tTrim"><span data-ico="scissors"></span>Trim</button>
+          <button class="round lite" id="tHideBar" aria-label="Hide the bar" data-tip="Hide the bar (B)"><span data-ico="eyeoff"></span></button>
           <button class="round lite" id="tFull" aria-label="Exit full screen" data-tip="Exit full screen (Esc)"><span data-ico="unfull"></span></button>
         </div>
         <div class="card trim" id="trimPanel" hidden>
@@ -118,7 +119,9 @@
 <div id="modal" hidden><form class="card dialog" id="dialog"><h2 id="dlgTitle"></h2><input id="dlgInput" type="text" autocomplete="off"><div class="row"><button type="button" class="btn" id="dlgCancel">Cancel</button><button type="submit" class="btn primary" id="dlgOk">OK</button></div></form></div>
 <div id="toasts" role="status" aria-live="polite"></div>
 <script src="/static/app.js"></script>
+<script src="/static/tags.js"></script>
 <script src="/static/settings.js"></script>
+<script src="/static/join.js"></script>
 <script src="/static/mods.js"></script>
 </body>
 </html>

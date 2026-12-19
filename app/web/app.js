@@ -17,6 +17,7 @@ const ICONS = {
   usb: '<rect x="7" y="9" width="10" height="13" rx="2"/><path d="M9 9V3h6v6M10.5 5.5h.01M13.5 5.5h.01"/>',
   drive: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 14h.01M11 14h6"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  tag: '<path d="M3 4v7l10 10 8-8L11 3H4z"/><circle cx="7.5" cy="7.5" r="1.4" fill="currentColor"/>',
   albums: '<rect x="6" y="7" width="15" height="12" rx="2"/><path d="M3 15V6a2 2 0 0 1 2-2h11"/><path d="M6 16l4-4 3 3 2-2 6 5"/>',
   video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>',
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/>',
@@ -84,7 +85,7 @@ const S = {
   sel: new Set(), anchor: -1, drag: null, pv: {},
   tree: { open: new Set(), kids: new Map() },
 };
-const FILTERS = { albums: 'Albums', all: 'All media', photos: 'Photos', videos: 'Videos', favphotos: 'Favorite photos', favvideos: 'Favorite videos', trash: 'Trash', hidden: 'Hidden' };
+const FILTERS = { albums: 'Albums', tags: 'Tags', all: 'All media', photos: 'Photos', videos: 'Videos', favphotos: 'Favorite photos', favvideos: 'Favorite videos', trash: 'Trash', hidden: 'Hidden' };
 const inHidden = () => S.view === 'library' && S.filter === 'hidden';
 
 /* ------------------------------------------------------------------ toast */
@@ -99,7 +100,7 @@ const fail = e => { console.warn(e); toast(e.message || String(e), true); };
 
 /* ----------------------------------------------------------------- sounds */
 const Snd = {
-  ctx: null, buf: {}, wantStartup: true, lastHover: 0,
+  ctx: null, buf: {}, wantStartup: true, gate: false, lastHover: 0,
   async init() {
     try {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -110,7 +111,9 @@ const Snd = {
       if (this.ctx.state === 'running') this.startup();
     } catch (e) { console.warn('sound unavailable', e); }
   },
-  startup() { if (this.wantStartup) { this.wantStartup = false; this.play('startup'); } },
+  // The chime waits for the mods: a look pack's own startup sound has to be loaded before it plays.
+  startup() { if (this.wantStartup && this.gate && this.buf.startup) { this.wantStartup = false; this.play('startup'); } },
+  openGate() { if (this.gate) return; this.gate = true; if (this.ctx && this.ctx.state === 'running') this.startup(); },
   unlock() {
     if (!this.ctx) return;
     if (this.ctx.state !== 'running') this.ctx.resume().then(() => this.startup()).catch(() => {});
@@ -144,10 +147,10 @@ document.addEventListener('mouseover', e => {
 });
 
 /* ------------------------------------------------------------ menus, prompt */
-function closeMenu() { const m = $('#menu'); m.hidden = true; m.classList.remove('apick'); }
+function closeMenu() { const m = $('#menu'); m.hidden = true; m.classList.remove('apick', 'tpick'); }
 function showMenu(x, y, items) {
   const m = $('#menu');
-  m.classList.remove('apick');
+  m.classList.remove('apick', 'tpick');
   m.innerHTML = items.map((it, i) => it === '-' ? '<hr>' : it.cap ? `<div class="mcap">${esc(it.cap)}</div>` :
     `<button class="mi${it.danger ? ' danger' : ''}" role="menuitem" data-i="${i}"${it.snd ? ` data-snd="${it.snd}"` : ''}>${it.html || ico(it.icon || 'right')}<span>${esc(it.label)}</span>${it.kb ? `<span class="kb">${esc(it.kb)}</span>` : ''}</button>`).join('');
   m.hidden = false;
@@ -284,6 +287,8 @@ function renderSide() {
       h += `<button class="navrow${lib && S.filter === 'album:' + a.id ? ' on' : ''}" data-filter="album:${a.id}" data-drop="album:${a.id}" data-album="${a.id}" data-snd="switch">${cover}<span class="nm">${esc(a.name)}</span><span>${a.count}</span></button>`;
     }
     h += `<button class="navrow dashed" id="newAlbum">${ico('plus', 18)}<span class="nm">New album</span></button>`;
+    h += '<div class="cap">TAGS</div>';
+    h += `<button class="navrow${lib && (S.filter === 'tags' || S.filter.startsWith('tags:')) ? ' on' : ''}" data-filter="tags" data-snd="switch">${ico('tag', 18)}<span class="nm">All tags</span><span>${(S.st.tags || []).length.toLocaleString()}</span></button>`;
   } else {
     const pins = (S.st.settings.pinned || []).map(p => ({ name: baseName(p) || p, path: p, pin: true }));
     if (pins.length) h += '<div class="cap">PINNED</div>' + pins.map(r => treeRow(r, 0, true)).join('');
@@ -439,6 +444,7 @@ function goBack() {
   if (V.open) return vClose(true, true);
   if (S.view === 'folders' && S.fdata && S.fdata.parent) return void openFolder(S.fdata.parent).catch(fail);
   if (S.view === 'library' && S.filter.startsWith('album:')) { S.filter = 'albums'; loadLibrary().catch(fail); }
+  else if (S.view === 'library' && S.filter.startsWith('tags:')) { S.filter = 'tags'; loadLibrary().catch(fail); }
 }
 function goForward() {
   const t = tabCur();
@@ -484,12 +490,13 @@ function tabTitle(t) {
   if (t.view === 'settings') return 'Settings';
   if (t.view === 'folders') return t.folder === S.st.home ? 'Home' : (baseName(t.folder || '') || t.folder || 'Folder');
   if (t.filter.startsWith('album:')) { const a = S.st.albums.find(x => 'album:' + x.id === t.filter); return a ? a.name : 'Album'; }
+  if (t.filter.startsWith('tags:')) return tagTitle(t.filter);
   return FILTERS[t.filter] || 'Library';
 }
 function renderTabs() {
   const one = Tabs.list.length < 2;
   $('#tabs').innerHTML = Tabs.list.map(t => {
-    const on = t.id === Tabs.active, title = tabTitle(t), icon = t.view === 'settings' ? 'gear' : t.view === 'folders' ? 'folder' : /^fav/.test(t.filter) ? 'heart' : t.filter === 'videos' ? 'video' : t.filter === 'trash' ? 'trash' : t.filter === 'hidden' ? 'eyeoff' : t.filter === 'all' ? 'grid' : t.filter === 'albums' ? 'albums' : 'image';
+    const on = t.id === Tabs.active, title = tabTitle(t), icon = t.view === 'settings' ? 'gear' : t.view === 'folders' ? 'folder' : /^fav/.test(t.filter) ? 'heart' : t.filter === 'videos' ? 'video' : t.filter === 'trash' ? 'trash' : t.filter === 'hidden' ? 'eyeoff' : t.filter === 'all' ? 'grid' : t.filter === 'albums' ? 'albums' : /^tags/.test(t.filter) ? 'tag' : 'image';
     return `<div class="tab${on ? ' on' : ''}" data-tab="${t.id}"${t.view === 'folders' && !on ? ` data-drop="folder:${esc(t.folder)}"` : ''} title="${esc(t.view === 'folders' ? t.folder : title)}">`
       + `<button class="tabb" data-snd="switch" aria-pressed="${on}">${ico(icon)}<span>${esc(title)}</span></button>`
       + (one ? '' : `<button class="tabx" aria-label="Close tab ${esc(title)}">${ico('x', 12)}</button>`) + '</div>';
@@ -636,6 +643,7 @@ $$('.segb').forEach(b => b.addEventListener('click', () => { if (V.open) vClose(
 function headTitle() {
   if (S.view === 'folders') return '';
   if (S.filter.startsWith('album:')) { const a = S.st.albums.find(x => 'album:' + x.id === S.filter); return a ? a.name : 'Album'; }
+  if (S.filter.startsWith('tags:')) return tagTitle(S.filter);
   return FILTERS[S.filter] || 'Library';
 }
 const HSUB = { all: 'All', photos: 'Photos', videos: 'Videos', favs: 'Favorites' };
@@ -651,8 +659,14 @@ function renderHead() {
     h = `<button class="btn" id="upAlb" aria-label="All albums" title="All albums" data-snd="switch">${ico('left')}</button><div class="crumbs">`
       + `<button class="crumb" data-filter="albums" data-snd="switch">Albums</button><span class="sepi">${ico('right', 14)}</span>`
       + `<button class="crumb on" data-filter="${esc(S.filter)}" data-drop="${esc(S.filter)}" data-snd="switch">${esc(headTitle())}</button></div>`;
-  } else h = `<h1>${esc(headTitle())}</h1>`;
+  } else if (S.view === 'library' && S.filter.startsWith('tags:')) h = tagViewHead();
+  else h = `<h1>${esc(headTitle())}</h1>`;
   h += `<span class="sub" id="headCount"></span><div class="grow"></div>`;
+  if (S.view === 'library' && S.filter === 'tags') {
+    head.innerHTML = h + tagsHead();
+    renderHeadCount();
+    return modsHook('modsDecorate', 'head');
+  }
   if (S.view === 'library' && S.filter === 'albums') {
     h += `<button class="btn" id="albSortBtn">${ASORTS[albumSort()]}</button><label for="size">Size</label><input id="size" type="range" min="110" max="320" value="${pageSize()}">`
       + `<button class="btn primary" id="albNewBtn">${ico('plus')}New album</button>`;
@@ -683,6 +697,7 @@ function renderHeadCount() {
   if (S.view === 'folders' && S.fdata) { const d = S.fdata.dirs.length; t = `${d} folder${d === 1 ? '' : 's'}, ${S.total} item${S.total === 1 ? '' : 's'}`; }
   else if (inHidden() && padShown()) return void (elc.textContent = '');
   else if (S.view === 'library' && S.filter === 'albums') { const n = S.st.albums.length; t = `${n.toLocaleString()} album${n === 1 ? '' : 's'}`; }
+  else if (S.view === 'library' && S.filter === 'tags') { const n = (S.st.tags || []).length; t = `${n.toLocaleString()} tag${n === 1 ? '' : 's'}`; }
   else t = `${S.total.toLocaleString()} item${S.total === 1 ? '' : 's'}`;
   if (S.st.scan.scanning) t += ` · scanning, ${S.st.scan.found.toLocaleString()} found`;
   elc.textContent = t;
@@ -724,14 +739,16 @@ async function loadLibrary(keepScroll) {
   const gen = ++S.gen;
   S.view = 'library'; S.fdata = null;
   if (S.filter.startsWith('album:') && !S.st.albums.some(a => 'album:' + a.id === S.filter)) S.filter = 'albums';
+  if (S.filter.startsWith('tags:')) { const ok = tagIds(S.filter).filter(tagById); S.filter = ok.length ? 'tags:' + ok.join(',') : 'tags'; }
+  if (S.filter !== 'tags') TG.pick.clear();
   S.sort = pageSort('lib:' + S.filter);
   applySize();
   clearSel();
-  if (S.filter === 'albums') {
+  if (S.filter === 'albums' || S.filter === 'tags') {
     await refreshState();
     if (gen !== S.gen) return;
     S.items = []; S.total = 0;
-    renderHead(); renderAlbums(keepScroll);
+    renderHead(); S.filter === 'tags' ? renderTags(keepScroll) : renderAlbums(keepScroll);
     tabSave(); renderTabs(); pushNav();
     return modsHook('modsNotify', 'view');
   }
@@ -801,7 +818,7 @@ function tileHtml(it, i) {
   return `<div class="tile ${it.k}${S.sel.has(it.p) ? ' sel' : ''}${Clip.cut && Clip.set.has(it.p) ? ' cut' : ''}" data-i="${i}" role="button" tabindex="0" draggable="${!trash && !inHidden()}" aria-label="${it.k === 'video' ? 'Video' : 'Photo'} ${esc(it.n)}${it.f ? ', favorite' : ''}">`
     + `<img loading="lazy" decoding="async" alt="" src="${Cap.url.get(it.p) || thumbUrl(it)}"><span class="gl"></span>`
     + (it.k === 'video' ? `<span class="vb">${ico('play', 10)}${it.d ? fmtDur(it.d) : 'Video'}</span>` : '')
-    + `<span class="nm">${esc(it.n)}</span><span class="ck">${ico('check', 14, 'stroke-width="3"')}</span>`
+    + `<span class="nm">${esc(it.n)}</span>${tagPill(it)}<span class="ck">${ico('check', 14, 'stroke-width="3"')}</span>`
     + (trash ? '' : `<button class="hb${it.f ? ' on' : ''}" data-snd="none" aria-label="${it.f ? 'Remove from favorites' : 'Favorite'}" aria-pressed="${!!it.f}">${heartIco(14, true)}</button>`) + '</div>';
 }
 const ASORTS = { name: 'Name A to Z', namez: 'Name Z to A', changed: 'Recently changed', most: 'Most items' };
@@ -877,20 +894,26 @@ function appendTiles(min = 0) {
 }
 /* Videos whose preview the engine could not make (no ffmpeg): grab a frame right here instead. */
 const Cap = {
-  url: new Map(), queue: [], busy: 0, tried: new Set(),
+  url: new Map(), queue: [], busy: 0, tried: new Set(), live: new Set(),
+  // Thumbnails are made by quietly playing videos in the background. While a video is open in the viewer,
+  // that waits: two hidden videos starting up beside it is what made the first video sometimes fail on Linux.
+  get held() { return V.open && isVid(); },
   want(it) { if (!it || this.tried.has(it.p)) return; this.tried.add(it.p); this.queue.push(it); this.pump(); },
-  pump() { while (this.busy < 2 && this.queue.length) { this.busy++; this.grab(this.queue.shift()).catch(() => {}).finally(() => { this.busy--; this.pump(); }); } },
+  pump() { while (this.busy < 2 && this.queue.length && !this.held) { this.busy++; this.grab(this.queue.shift()).catch(() => {}).finally(() => { this.busy--; this.pump(); }); } },
+  hold() { [...this.live].forEach(stop => stop()); },   // stops the ones running now; they go back in the queue
   grab(it) {
     return new Promise(done => {
       const v = document.createElement('video'); let over = false;
-      const finish = () => { if (over) return; over = true; clearTimeout(timer); v.removeAttribute('src'); v.load(); done(); };
-      const timer = setTimeout(finish, 9000);
+      const finish = again => { if (over) return; over = true; clearTimeout(timer); this.live.delete(stop); v.removeAttribute('src'); v.load(); if (again) this.queue.unshift(it); done(); };
+      const stop = () => finish(true);
+      this.live.add(stop);
+      const timer = setTimeout(() => finish(), 9000);
       v.muted = true; v.preload = 'auto'; v.playsInline = true;
       v.onloadedmetadata = () => { v.currentTime = Math.min(1, (v.duration || 0) / 3); };
-      v.onerror = finish;
+      v.onerror = () => finish();
       v.onseeked = () => {
         try {
-          if (!v.videoWidth) return finish();
+          if (!v.videoWidth) return void finish();
           const h = 360, w = Math.round(v.videoWidth / v.videoHeight * h), c = document.createElement('canvas');
           c.width = w; c.height = h; c.getContext('2d').drawImage(v, 0, 0, w, h);
           const dur = isFinite(v.duration) ? v.duration : 0;
@@ -928,7 +951,7 @@ new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) loadMore();
 function clearSel() { S.sel.clear(); S.anchor = -1; $$('.tile.sel').forEach(t => t.classList.remove('sel')); updateSelBar(); }
 function setSel(paths) {
   S.sel = new Set(paths);
-  S.tiles.forEach((t, i) => t.classList.toggle('sel', S.sel.has(S.items[i].p)));
+  S.tiles.forEach((t, i) => t.classList.toggle('sel', !!S.items[i] && S.sel.has(S.items[i].p)));   // tiles can briefly outnumber items while a page is swapped
   updateSelBar();
 }
 const selItems = () => S.items.filter(i => S.sel.has(i.p));
@@ -948,8 +971,10 @@ function updateSelBar() {
       + `<button class="btn danger" data-act="trash" data-snd="none">${ico('trash')}Trash</button>`
     : favBtn
     + `<button class="btn lite" data-act="album">${ico('plus')}Add to album</button>`
+    + `<button class="btn lite" data-act="tag" title="Tag (T)">${ico('tag')}Tag</button>`
     + (S.filter.startsWith('album:') && S.view === 'library' ? `<button class="btn lite" data-act="unalbum">${ico('x')}Remove from album</button>` : '')
     + multiBtn
+    + (items.some(i => i.k === 'video') ? `<button class="btn lite" data-act="join">${ico('film')}Make a video</button>` : '')
     + `<button class="btn lite" data-act="hide" data-snd="none">${ico('eyeoff')}Hide</button>`
     + `<button class="btn danger" data-act="trash" data-snd="none">${ico('trash')}Trash</button>`)
     + `<button class="round" data-act="clear" aria-label="Clear selection" style="width:38px;height:38px">${ico('x')}</button>`;
@@ -961,9 +986,10 @@ $('#selbar').addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   const items = selItems(), paths = items.map(i => i.p);
-  ({ fav: () => doFavorite(items, !items.every(i => i.f)), album: () => pickAlbum(paths, b), trash: () => doTrash(paths), clear: () => clearSel(),
+  ({ fav: () => doFavorite(items, !items.every(i => i.f)), album: () => pickAlbum(paths, b), tag: () => pickTag(paths, b).catch(fail), trash: () => doTrash(paths), clear: () => clearSel(),
      open: () => vOpen(S.items.indexOf(items[0])),
      multi: () => { S.multi = !S.multi; updateSelBar(); if (S.multi) toast('Click photos and videos to add them. Click one again to take it out.'); },
+     join: () => joinOpen(items),
      restore: () => doRestore(items), hide: () => doHide(paths), unhide: () => doUnhide(paths),
      unalbum: async () => { await api('/api/album/remove', { id: +S.filter.slice(6), paths }); await loadLibrary(true); toast('Removed from album'); } })[b.dataset.act]();
 });
@@ -982,8 +1008,9 @@ content.addEventListener('click', e => {
   const ac = e.target.closest('.acard[data-album]');
   if (ac) { S.filter = ac.dataset.filter; return void loadLibrary().catch(fail); }
   const tile = e.target.closest('.tile');
-  if (!tile) { if (!e.target.closest('button')) clearSel(); return; }
+  if (!tile) return;   // empty space never clears the selection: only the bar's ✕ or Esc do (Build 1.1, Dec 12 2026)
   const i = +tile.dataset.i, it = S.items[i];
+  if (!it) return;   // a tile from the page being replaced
   if (e.target.closest('.hb')) { const group = S.sel.has(it.p) && S.sel.size > 1 ? selItems() : [it]; doFavorite(group, !it.f); return; }
   if (e.shiftKey && S.anchor >= 0) { const [a, b] = [Math.min(S.anchor, i), Math.max(S.anchor, i)]; setSel(S.items.slice(a, b + 1).map(x => x.p)); }
   else if (e.ctrlKey || e.metaKey || S.multi) { const s = new Set(S.sel); s.has(it.p) ? s.delete(it.p) : s.add(it.p); S.anchor = i; setSel(s); }
@@ -993,7 +1020,6 @@ content.addEventListener('dblclick', e => {
   const tile = e.target.closest('.tile');
   if (tile && !S.multi && !e.target.closest('.hb') && !(S.filter === 'trash' && S.view === 'library')) vOpen(+tile.dataset.i, tile);
 });
-$('#scroll').addEventListener('click', e => { if (e.target.id === 'scroll') clearSel(); });
 $('#scroll').addEventListener('contextmenu', e => {
   if (S.view !== 'folders' || e.target.closest('.tile, .fcard, .acard') || !Clip.paths.length) return;
   e.preventDefault();
@@ -1024,6 +1050,7 @@ content.addEventListener('contextmenu', e => {
     ...(many ? [] : [{ label: 'Open', icon: 'open', snd: 'none', act: () => vOpen(i, tile) }]),
     { label: it.f ? 'Remove from favorites' : 'Favorite', html: `<span style="color:var(--pink)">${heartIco(16, true)}</span>`, snd: 'none', act: () => doFavorite(items, !it.f) },
     { label: 'Add to album', icon: 'plus', act: ev => pickAlbum(paths, null, e.clientX, e.clientY) },
+    { label: 'Tag', icon: 'tag', kb: 'T', act: () => pickTag(paths, null, e.clientX, e.clientY) },
     ...(many ? [] : [{ label: 'Rename', icon: 'edit', act: () => doRename(it) }, { label: 'Show in folder', icon: 'folder', act: () => showInFolder(it) }]),
     '-', ...copyItems(paths),
   ]);
@@ -1248,6 +1275,67 @@ async function doMove(paths, dest) {            // used by mods (PP.move): photo
     if (r.errors.length) toast(r.errors[0], true);
     await reload();
   } catch (e) { fail(e); }
+}
+// "Show in file manager" opens Nemo / Explorer (the system's own) with the file selected, unlike
+// "Show in folder", which opens the folder inside PixelParfait.
+async function revealInFileManager(it) {
+  try {
+    const r = await api('/api/reveal', { path: it.p });
+    if (!r.selected) toast('Opened its folder. Your file manager can\'t pick out the file by itself.');
+  } catch (e) { fail(e); }
+}
+// Set as wallpaper: a small window to pick how the photo fits the screen. The engine keeps its own
+// copy of the photo for the desktop. Photos only, never in Hidden (the button isn't shown there).
+const FITS = [['fill', 'Fill'], ['fit', 'Fit'], ['center', 'Center'], ['stretch', 'Stretch']];
+function wallDialog(it, d) {
+  const sup = S.st.caps.wallpaper || {};
+  if (!sup.ok) return toast(sup.why || 'Setting the wallpaper isn\'t supported here.', true);
+  let fit = S.st.settings.wallFit || 'fill';
+  const sw = screen.width * devicePixelRatio, sh = screen.height * devicePixelRatio;
+  const box = document.createElement('div');
+  box.id = 'wallModal';
+  box.innerHTML = `<div class="card dialog wall" role="dialog" aria-modal="true" aria-labelledby="wallT"><h2 id="wallT">Set as wallpaper</h2>
+    <div class="wpv"><div class="mon" style="aspect-ratio:${sw}/${sh}"><div class="pic"></div></div>
+      <div class="wopt"><b>How it fits</b><div class="hseg" role="radiogroup" aria-label="How it fits">${FITS.map(([v, l]) => `<button type="button" role="radio" data-fit="${v}">${l}</button>`).join('')}</div>
+      <small>Your ${sup.desktop === 'Windows' ? '' : esc(sup.desktop) + ' '}desktop will show this photo.</small></div></div>
+    <small>PixelParfait keeps its own copy of the photo for the wallpaper, so moving, renaming or deleting the photo later won't break your desktop.</small>
+    <div class="row"><button type="button" class="btn" data-w="cancel">Cancel</button><button type="button" class="btn primary" data-w="ok">Set wallpaper</button></div></div>`;
+  document.body.append(box);
+  const pic = box.querySelector('.pic');
+  pic.style.backgroundImage = `url('${thumbUrl(it, 600)}')`;
+  const show = () => {
+    box.querySelectorAll('[data-fit]').forEach(b => { const on = b.dataset.fit === fit; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    // Center shows the photo at its real size against the real screen
+    const real = d.width && d.height ? `${Math.min(100, d.width / sw * 100)}% auto` : 'auto';
+    pic.style.backgroundSize = { fill: 'cover', fit: 'contain', stretch: '100% 100%', center: real }[fit];
+  };
+  show();
+  const close = () => { box.remove(); document.removeEventListener('keydown', onKey, true); };
+  const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } };
+  document.addEventListener('keydown', onKey, true);
+  box.addEventListener('pointerdown', e => { if (e.target === box) close(); });
+  box.addEventListener('click', async e => {
+    const f = e.target.closest('[data-fit]'); if (f) { fit = f.dataset.fit; return show(); }
+    const w = e.target.closest('[data-w]'); if (!w) return;
+    if (w.dataset.w === 'cancel') return close();
+    w.disabled = true; w.textContent = 'Setting…';
+    try {
+      await api('/api/wallpaper', { path: it.p, fit });
+      saveSettings({ wallFit: fit });
+      close(); Snd.play('favorite'); toast('Wallpaper set');
+    } catch (err) { close(); fail(err); }
+  });
+  box.querySelector('[data-w=ok]').focus();
+}
+async function copyText(text, done) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {   // older or locked-down windows: the classic way
+    const ta = Object.assign(document.createElement('textarea'), { value: text });
+    ta.style.cssText = 'position:fixed;left:-9999px'; document.body.append(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove();
+    if (!ok) return toast('Copying didn\'t work here. Select the path and press Ctrl+C.');
+  }
+  Snd.play('click'); toast(done);
 }
 async function showInFolder(it) {
   if (V.open) vClose(true, true);
@@ -1605,7 +1693,7 @@ function vOpen(i, tile) {
   if (!restoring) Snd.play('open');
   V.open = true; V.i = i;
   $('#selbar').hidden = true;
-  viewer.hidden = false; viewer.classList.add('in'); $('#body').classList.add('viewing');
+  viewer.hidden = false; viewer.classList.add('in'); $('#body').classList.add('viewing'); document.documentElement.classList.add('vopen');
   setTimeout(() => viewer.classList.remove('in'), 260);
   vShow();
   pushNav();
@@ -1631,7 +1719,8 @@ function vClose(quiet, hard) {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   vEndModes(); vStopSlide();
   vVid.pause(); vVid.removeAttribute('src'); vVid.load();
-  V.open = false; viewer.hidden = true; $('#body').classList.remove('viewing');
+  V.open = false; viewer.hidden = true; $('#body').classList.remove('viewing'); document.documentElement.classList.remove('vopen');
+  Cap.pump();
   modsHook('modsNotify', 'close');
   if (!quiet) Snd.play('switch');
   const it = cur(), tile = it && S.tiles[V.i];
@@ -1661,13 +1750,14 @@ function vShow(dir) {
   vVid.pause();
   if (it.k === 'video') {
     vImg.hidden = true; vVid.hidden = false;
+    Cap.hold(); V.retried = false;
     V.nw = 16; V.nh = 9; vLayout();
     vVid.src = fileUrl(it); vVid.playbackRate = 1;
     setSpeedUI(1); speedOpen(false); applyVol(); applyEnd();
     vVid.play().catch(() => {});
   } else {
     vVid.hidden = true; vVid.removeAttribute('src'); vVid.load();
-    vImg.hidden = false;
+    vImg.hidden = false; Cap.pump();
     const tile = S.tiles[V.i], th = tile && $('img', tile);
     if (th && th.naturalWidth) { V.nw = th.naturalWidth; V.nh = th.naturalHeight; vImg.src = th.src; vLayout(true); }
     const full = new Image();
@@ -1699,10 +1789,30 @@ function vResume(state) {
 function vMessage(text) {
   const it = cur();
   $('#vMsg').innerHTML = `<div>${esc(text)}</div><button class="btn" id="vExternal">${ico('open')}Open in another app</button>`;
+  vVid.pause();   // the message covers the video, so it must not keep playing (and be heard) behind it
   $('#vMsg').hidden = false; vImg.hidden = true; vVid.hidden = true;
   $('#vExternal').onclick = () => api('/api/open', { path: it.p }).catch(fail);
 }
-vVid.addEventListener('error', () => { if (V.open && isVid() && vVid.getAttribute('src')) vMessage('This video format cannot be played here.'); });
+// A video can fail while it is starting up and then play fine a moment later, so the first error is
+// answered with a quiet second try. Only if that fails too does the message show. Both are noted in
+// video-problems.log, so a video that keeps failing can be looked into.
+vVid.addEventListener('error', () => {
+  if (!V.open || !isVid() || !vVid.getAttribute('src')) return;
+  const it = cur(), err = vVid.error || {}, name = it.p.split(/[\\/]/).pop();
+  const note = what => fetch('/api/vlog', { method: 'POST', headers: { 'X-PP-Token': T, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ what, name, code: err.code || 0, msg: err.message || '' }) }).catch(() => {});
+  if (!V.retried) {
+    V.retried = true; note('retried');
+    const token = V.token;
+    setTimeout(() => {
+      if (!V.open || V.token !== token || cur() !== it) return;
+      vVid.src = fileUrl(it) + '&again=1'; vVid.play().catch(() => {});
+    }, 400);
+    return;
+  }
+  note('failed');
+  vMessage('This video format cannot be played here.');
+});
 vVid.addEventListener('loadedmetadata', () => { if (vVid.videoWidth) { V.nw = vVid.videoWidth; V.nh = vVid.videoHeight; vLayout(); } });
 
 function vLayout(placeOnly) {
@@ -1741,6 +1851,7 @@ $('#vName').addEventListener('click', () => { if (!inHidden()) doRename(cur()); 
 
 // zoom: wheel zooms at the pointer, drag pans, double-click toggles
 vStage.addEventListener('wheel', e => {
+  if (!V.mode && isVid()) return wheelVol(e);
   if (V.mode || isVid()) return;
   e.preventDefault();
   const r = vStage.getBoundingClientRect(), cx = e.clientX - r.left - r.width / 2, cy = e.clientY - r.top - r.height / 2;
@@ -1770,14 +1881,53 @@ function vFullscreen() {
   else viewer.requestFullscreen().catch(() => toast('Full screen is not available here', true));
 }
 $('#vFull').addEventListener('click', vFullscreen);
-document.addEventListener('fullscreenchange', () => { V.z = 1; V.tx = V.ty = 0; if (V.mode === 'trim') trimEnd(); if (V.mode === 'crop') cropEnd(); fsWake(); setTimeout(vLayout, 30); });
+document.addEventListener('fullscreenchange', () => { V.z = 1; V.tx = V.ty = 0; if (!isFs()) { V.barOff = false; const n = $('#fsNote'); if (n) n.hidden = true; } if (V.mode === 'trim') trimEnd(); if (V.mode === 'crop') cropEnd(); fsWake(); setTimeout(vLayout, 30); });
 // In full screen the play bar shows while the mouse moves (or the video is paused) and fades away otherwise.
-let fsTimer = 0;
-function fsWake() {
-  viewer.classList.remove('idle'); clearTimeout(fsTimer);
-  if (document.fullscreenElement === viewer) fsTimer = setTimeout(() => { if (isVid() && !vVid.paused && !$('#vTransport').matches(':hover')) viewer.classList.add('idle'); else fsWake(); }, 2500);
+// The full-screen bar (Nov 26): only the bottom fifth of the screen calls it; it leaves 1 s after the mouse
+// stops (even resting on it) while a video plays; the pointer hides on its own 1 s after it stops. B (or the
+// bar's eye button) turns the bar off completely until B again or leaving full screen, for clean screenshots.
+let fsTimer = 0, curTimer = 0;
+const isFs = () => document.fullscreenElement === viewer;
+function fsBusy() {            // never hide the bar under a held button, an open speed menu or the volume pop-up in use
+  return Ptr.down || !$('.speed').hidden || $('#tVolWrap').matches(':hover') || $('#tVolWrap').classList.contains('show');
 }
-viewer.addEventListener('mousemove', fsWake);
+function fsWake() {
+  clearTimeout(fsTimer);
+  if (!isFs()) { viewer.classList.remove('idle', 'nocur'); return; }
+  if (V.barOff) { viewer.classList.add('idle'); return; }
+  viewer.classList.remove('idle');
+  fsTimer = setTimeout(function hide() {
+    if (!isFs() || V.barOff) return;
+    if (!(isVid() && !vVid.paused)) return;                 // a paused video keeps its bar
+    if (fsBusy()) { fsTimer = setTimeout(hide, 400); return; }
+    viewer.classList.add('idle');
+  }, 1000);
+}
+function fsPointer() {         // the pointer shows when it moves and hides again 1 s after it stops
+  viewer.classList.remove('nocur'); clearTimeout(curTimer);
+  if (isFs()) curTimer = setTimeout(() => { if (isFs() && !Ptr.down) viewer.classList.add('nocur'); }, 1000);
+}
+const Ptr = { down: false };
+viewer.addEventListener('pointerdown', () => { Ptr.down = true; if (isFs() && !V.barOff && !viewer.classList.contains('idle')) fsWake(); });
+addEventListener('pointerup', () => { Ptr.down = false; });
+viewer.addEventListener('mousemove', e => {
+  fsPointer();
+  if (!isFs()) return;
+  const onBar = !viewer.classList.contains('idle') && e.target.closest && e.target.closest('.vlow');
+  if (e.clientY >= innerHeight * 0.8 || onBar) fsWake();
+});
+function fsNote(text) {        // a short message inside the full-screen view (the normal messages sit outside it)
+  let n = $('#fsNote');
+  if (!n) { n = document.createElement('div'); n.id = 'fsNote'; n.className = 'toast'; n.setAttribute('role', 'status'); viewer.append(n); }
+  n.textContent = text; n.classList.remove('out'); n.hidden = false;
+  clearTimeout(fsNote.t); fsNote.t = setTimeout(() => { n.classList.add('out'); setTimeout(() => { n.hidden = true; }, 320); }, 2200);
+}
+function fsBarToggle() {
+  if (!isFs() || !isVid()) return;
+  V.barOff = !V.barOff;
+  if (V.barOff) { viewer.classList.add('idle', 'nocur'); clearTimeout(fsTimer); fsNote('Bar hidden. Press B to bring it back.'); }
+  else { fsWake(); fsNote('Bar back.'); }
+}
 vVid.addEventListener('pause', fsWake); vVid.addEventListener('play', fsWake);
 function vSkip(sec) {
   if (!isVid() || !isFinite(vVid.duration)) return;
@@ -1787,12 +1937,13 @@ const skipSec = () => S.st.settings.skipSec || 10;
 function applySkip() {
   const n = skipSec();
   $('#tBack').innerHTML = ico('skipb') + n; $('#tFwd').innerHTML = n + ico('skipf');
-  $('#tBack').dataset.tip = `Back ${n} s (J)`; $('#tFwd').dataset.tip = `Forward ${n} s (L)`;
+  $('#tBack').dataset.tip = `Back ${n} s (↓)`; $('#tFwd').dataset.tip = `Forward ${n} s (↑)`;
   $('#tBack').setAttribute('aria-label', `Back ${n} seconds`); $('#tFwd').setAttribute('aria-label', `Forward ${n} seconds`);
 }
 $('#tBack').addEventListener('click', () => vSkip(-skipSec()));
 $('#tFwd').addEventListener('click', () => vSkip(skipSec()));
 $('#tFull').addEventListener('click', vFullscreen);
+$('#tHideBar').addEventListener('click', fsBarToggle);
 
 function applyFilm(on) { V.controls = on; $('#vControls').setAttribute('aria-pressed', on); viewer.classList.toggle('nocontrols', !on); }
 $('#vControls').addEventListener('click', () => { applyFilm(!V.controls); saveSettings({ film: V.controls }); if (V.open) vLayout(); });
@@ -1806,11 +1957,22 @@ async function vDetails() {
     const kv = (k, v) => v ? `<div><div class="k">${k}</div><div class="v">${esc(v)}</div></div>` : '';
     const when = new Date(d.mtime * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
     const hid = inHidden();
-    $('#vDetails').innerHTML = '<h2>Details</h2>' + kv('NAME', d.name) + kv(hid ? 'HIDDEN FROM' : 'FOLDER', d.folder) + kv(d.taken ? 'TAKEN' : 'DATE', d.taken || when)
+    // Outside Hidden the full path is shown with a Copy button. Hidden items never show it: their real
+    // file names are meaningless and would only reveal where the vault is.
+    const loc = hid ? kv('HIDDEN FROM', d.folder)
+      : `<div><div class="k">LOCATION</div><div class="v vpath"><span>${esc(it.p).replace(/([\\/])/g, '$1<wbr>')}</span><button class="cp" id="vCopyPath" title="Copy path" aria-label="Copy path">${ico('copy')}</button></div></div>`;
+    const tagRow = hid ? '' : `<div><div class="k">TAGS</div><div class="v tchips">${(d.tags || []).map(t => `<span class="tchip">${tagDot(t.color)}<button class="tn" data-tagopen="${t.id}" title="Show everything tagged ${esc(t.name)}">${esc(t.name)}</button><button class="tx" data-tagx="${t.id}" aria-label="Take ${esc(t.name)} off" title="Take it off">${ico('x', 11, 'stroke-width="3"')}</button></span>`).join('')}<button class="tchip add" id="vTagAdd" title="Add a tag (T)">${ico('plus', 12, 'stroke-width="3"')}Add tag</button></div></div>`;
+    $('#vDetails').innerHTML = '<h2>Details</h2>' + kv('NAME', d.name) + loc + tagRow + kv(d.taken ? 'TAKEN' : 'DATE', d.taken || when)
       + kv('SIZE', fmtSize(d.size) + (d.width ? `, ${d.width} × ${d.height}` : '')) + (d.duration ? kv('LENGTH', fmtDur(d.duration)) : '')
       + (hid ? kv('HIDDEN ON', new Date(d.hidden * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })) : kv('ALBUMS', d.albums.join(', ') || 'None'))
-      + (hid ? '' : `<div class="grow"></div><button class="btn" id="vReveal">${ico('folder')}Show in folder</button><button class="btn" id="vRen">${ico('edit')}Rename</button>`);
-    if (!hid) { $('#vReveal').onclick = () => showInFolder(it).catch(fail); $('#vRen').onclick = () => doRename(it); }
+      + (hid ? '' : `<div class="grow"></div>${it.k === 'image' ? `<button class="btn${(S.st.caps.wallpaper || {}).ok ? '' : ' off'}" id="vWall">${ico('image')}Set as wallpaper</button>` : ''}<button class="btn" id="vReveal">${ico('folder')}Show in folder</button><button class="btn" id="vSysReveal">${ico('open')}Show in file manager</button><button class="btn" id="vRen">${ico('edit')}Rename</button>`);
+    if (!hid) {
+      $('#vReveal').onclick = () => showInFolder(it).catch(fail);
+      $('#vSysReveal').onclick = () => revealInFileManager(it);
+      if ($('#vWall')) $('#vWall').onclick = () => wallDialog(it, d);
+      $('#vCopyPath').onclick = () => copyText(it.p, 'Path copied');
+      $('#vRen').onclick = () => doRename(it);
+    }
     modsHook('modsDecorate', 'details');
   } catch (e) { $('#vDetails').innerHTML = '<h2>Details</h2><div class="v">Not available.</div>'; }
 }
@@ -1894,6 +2056,7 @@ function applyVol() {
   const s = S.st.settings, v = s.videoVolume ?? 100, m = !!s.videoMuted || v === 0, b = $('#tMute');
   vVid.volume = clamp(v / 100, 0, 1); vVid.muted = m;
   $('#tVol').value = v;
+  $('#tVolN').textContent = m ? 'Muted' : String(v); $('#tVolPop').classList.toggle('muted', m);
   b.innerHTML = ico(m ? 'mute' : 'speaker', 18);
   b.dataset.tip = m ? 'Unmute (M)' : 'Mute (M)'; b.setAttribute('aria-label', m ? 'Unmute' : 'Mute');
 }
@@ -1903,6 +2066,28 @@ function toggleMute() {
   if (s.videoMuted || s.videoVolume === 0) setVol({ videoMuted: false, videoVolume: s.videoVolume || 50 }); else setVol({ videoMuted: true });
 }
 $('#tMute').addEventListener('click', toggleMute);
+// The scroll wheel changes the video volume, 5 per notch: over the speaker and its pop-up, and over the video
+// itself (photos keep wheel-to-zoom). Touchpads send many small scrolls; they are added up into whole notches.
+const Wheel = { acc: 0, showT: 0 };
+function wheelVol(e) {
+  if (e.ctrlKey || e.metaKey) return;
+  e.preventDefault();
+  const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+  let step = 0;
+  if (Math.abs(d) >= 40) { Wheel.acc = 0; step = Math.sign(d); }      // a mouse wheel click: one step, whatever size the system reports
+  else {                                                                // touchpad: add the little scrolls up
+    Wheel.acc += d;
+    if (Math.abs(Wheel.acc) >= 50) { step = Math.sign(Wheel.acc); Wheel.acc -= step * 50; }
+  }
+  if (!step) return;
+  const s = S.st.settings, from = s.videoMuted ? 0 : (s.videoVolume ?? 100);
+  setVol({ videoVolume: clamp(from - step * 5, 0, 100), videoMuted: false });
+  const w = $('#tVolWrap'); w.classList.add('show'); clearTimeout(Wheel.showT);
+  Wheel.showT = setTimeout(() => w.classList.remove('show'), 1000);
+}
+$('#tVolWrap').addEventListener('wheel', wheelVol, { passive: false });
+// after a mouse drag the slider lets go of focus, so the pop-up can close (Tab still reaches it from the keyboard)
+$('#tVol').addEventListener('pointerup', () => setTimeout(() => $('#tVol').blur(), 0));
 // What happens when a video ends: stop (default), loop it, or go on to the next video.
 // Loop and auto-play next exclude each other; a running slideshow takes over from both.
 function applyEnd() {
@@ -2103,6 +2288,9 @@ $('#cropSave').addEventListener('click', async e => {
 document.addEventListener('keydown', e => {
   const typing = /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range';
   if (!$('#modal').hidden) { if (e.key === 'Escape' && askDone) askDone(null); return; }
+  if ($('#wallModal')) return;   // the wallpaper window handles its own keys (Escape)
+  if ($('#joinEd')) return;      // Make a video handles its own keys
+  if ($('#modForm')) return;     // a mod's dialog handles its own keys
   if (!$('#menu').hidden && e.key === 'Escape') return closeMenu();
   if (typing) { if (e.key === 'Escape') { if (e.target.id === 'bin') return void padAction('back'); e.target.blur(); } return; }
   if (inHidden() && !V.open && $('.vcard')) {           // the code pad takes the keyboard
@@ -2126,15 +2314,22 @@ document.addEventListener('keydown', e => {
     else if (k === 'Delete') { e.preventDefault(); vTrash(); }
     else if (k === 'f' || k === 'F') { e.preventDefault(); doFavorite([cur()], !cur().f); }
     else if (k === 'Enter') { e.preventDefault(); vFullscreen(); }
+    else if ((k === 'b' || k === 'B') && !e.ctrlKey && !e.altKey && !e.metaKey && isFs()) { e.preventDefault(); fsBarToggle(); }
     else if (k === ' ' && isVid()) { e.preventDefault(); vVid.paused ? vVid.play().catch(() => {}) : vVid.pause(); }
     else if ((k === 'j' || k === 'J') && isVid()) { e.preventDefault(); vSkip(-skipSec()); }
     else if ((k === 'm' || k === 'M') && isVid()) { e.preventDefault(); toggleMute(); }
-    else if ((k === 'ArrowUp' || k === 'ArrowDown') && isVid()) { e.preventDefault(); setVol({ videoVolume: clamp((S.st.settings.videoVolume ?? 100) + (k === 'ArrowUp' ? 10 : -10), 0, 100), videoMuted: false }); }
+    // Videos: Up / Down skip forward / back (J / L too); + / - change the volume
+    else if ((k === 'ArrowUp' || k === 'ArrowDown') && isVid()) { e.preventDefault(); vSkip(k === 'ArrowUp' ? skipSec() : -skipSec()); }
+    else if ((k === '+' || k === '=' || k === '-' || k === '_') && !e.ctrlKey && !e.metaKey && !e.altKey && isVid()) {
+      e.preventDefault(); const up = k === '+' || k === '=';
+      setVol({ videoVolume: clamp((S.st.settings.videoVolume ?? 100) + (up ? 10 : -10), 0, 100), videoMuted: false });
+    }
     else if ((k === 'l' || k === 'L') && isVid()) { e.preventDefault(); vSkip(skipSec()); }
     else if (k === 'F2') { e.preventDefault(); if (!inHidden()) doRename(cur()); }
     else if ((e.ctrlKey || e.metaKey) && /^[cx]$/i.test(k) && !inHidden()) { e.preventDefault(); clipSet([cur().p], k.toLowerCase() === 'x'); }
     else if ((k === 'h' || k === 'H') && !e.ctrlKey) { e.preventDefault(); vHide(); }
     else if (k === 'i' || k === 'I') $('#vDetailsBtn').click();
+    else if ((k === 't' || k === 'T') && !e.ctrlKey && !e.altKey && !e.metaKey && !inHidden()) { e.preventDefault(); tagsTileKey(); }
     return;
   }
   const items = selItems();
@@ -2145,6 +2340,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'Delete' && items.length && !(S.filter === 'trash' && S.view === 'library')) { e.preventDefault(); doTrash(items.map(i => i.p)); }
   else if ((k === 'f' || k === 'F') && items.length && !e.ctrlKey) doFavorite(items, !items.every(i => i.f));
   else if (k === 'F2' && items.length === 1 && !inHidden()) { e.preventDefault(); doRename(items[0]); }
+  else if ((k === 't' || k === 'T') && items.length && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); tagsTileKey(); }
   else if ((k === 'h' || k === 'H') && items.length && !e.ctrlKey && !(S.filter === 'trash' && S.view === 'library')) { e.preventDefault(); inHidden() ? doUnhide(items.map(i => i.p)) : doHide(items.map(i => i.p)); }
   else if (k === 'Enter' && items.length === 1 && !e.target.closest('button')) { e.preventDefault(); const i = S.items.indexOf(items[0]); vOpen(i, S.tiles[i]); }
   else if (/^Arrow/.test(k) && S.items.length && !e.target.closest('#side, #head')) {
@@ -2165,7 +2361,6 @@ function applyLook() {              // Settings > Appearance
   const s = S.st.settings, root = document.documentElement;
   REDUCED = SYS_REDUCED || !!s.reduceMotion;
   root.classList.toggle('reduce', !!s.reduceMotion);
-  root.classList.toggle('nobub', s.bubbles === false);
   root.classList.toggle('names', !!s.names);
   root.style.setProperty('--tile', pageSize() + 'px');
   sideWidth(s.sideW);
@@ -2214,7 +2409,7 @@ async function setTheme(theme, animate = true) {
   const done = () => { saveSettings({ theme }); if (S.view === 'settings') renderSettings(); };
   if (!animate || REDUCED || S.st.settings.themeAnim === false) { applyTheme(theme); return done(); }
   themeBusy = true;
-  const k = $('#themeKnob').getBoundingClientRect(), ox = theme === 'dark' ? k.left - 16 : k.left + 42, oy = k.top + k.height / 2;
+  const k = (theme === 'dark' ? $('#themeMoon') : $('#themeSun')).getBoundingClientRect(), ox = k.left + k.width / 2, oy = k.top + k.height / 2;
   const root = document.documentElement, dark = theme === 'dark';
   // Each theme has its own animation: night spreads in for dark mode, the sun rises for light mode.
   const which = dark ? 0 : 1;
@@ -2240,22 +2435,44 @@ $('#themeMoon').addEventListener('click', () => pickTheme('dark'));
 $('#themeSun').addEventListener('click', () => pickTheme('light'));
 (() => {
   const track = $('#themeTrack'), knob = $('#themeKnob'); let d = null;
-  track.addEventListener('pointerdown', e => { d = { x: e.clientX, moved: false, start: S.st.settings.theme === 'dark' ? 0 : 32 }; track.setPointerCapture(e.pointerId); });
+  const travel = () => Math.max(8, track.clientWidth - knob.offsetWidth - 4);   // how far the knob slides (measured, so restyles keep working)
+  track.addEventListener('pointerdown', e => { const t = travel(); d = { x: e.clientX, moved: false, t, start: S.st.settings.theme === 'dark' ? 0 : t }; track.setPointerCapture(e.pointerId); });
   track.addEventListener('pointermove', e => {
     if (!d) return;
     const dx = e.clientX - d.x;
     if (Math.abs(dx) > 3) d.moved = true;
-    if (d.moved) { knob.classList.add('drag'); d.pos = clamp(d.start + dx, 0, 32); knob.style.transform = `translateX(${d.pos}px)`; }
+    if (d.moved) { knob.classList.add('drag'); d.pos = clamp(d.start + dx, 0, d.t); knob.style.transform = `translateX(${d.pos}px)`; }
   });
   const up = e => {
     if (!d) return;
     const r = track.getBoundingClientRect();
-    const want = d.moved ? (d.pos < 16 ? 'dark' : 'light') : (e.clientX < r.left + r.width / 2 ? 'dark' : 'light');
+    const want = d.moved ? (d.pos < d.t / 2 ? 'dark' : 'light') : (e.clientX < r.left + r.width / 2 ? 'dark' : 'light');
     knob.classList.remove('drag'); knob.style.transform = ''; d = null;
     if (want !== S.st.settings.theme) { Snd.play('switch'); pickTheme(want); }
   };
   track.addEventListener('pointerup', up); track.addEventListener('pointercancel', () => { knob.classList.remove('drag'); knob.style.transform = ''; d = null; });
   track.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); Snd.play('switch'); pickTheme(S.st.settings.theme === 'dark' ? 'light' : 'dark'); } });
+})();
+
+/* ------------------------------------------------------------------- rest */
+// The decoration rests 15 s after the last mouse or key use, and whenever another window is in use or this one
+// is minimized. Any input wakes it at once.
+const Rest = (() => {
+  const root = document.documentElement;
+  let timer = 0, last = 0;
+  const sleep = () => { clearTimeout(timer); root.classList.add('rest'); };
+  const wake = () => {
+    const now = Date.now();
+    if (now - last < 500 && !root.classList.contains('rest')) return;     // pointermove fires a lot: re-arm twice a second at most
+    last = now; root.classList.remove('rest');
+    clearTimeout(timer); timer = setTimeout(sleep, 15000);
+  };
+  for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, wake, { capture: true, passive: true });
+  addEventListener('focus', wake);
+  addEventListener('blur', sleep);
+  document.addEventListener('visibilitychange', () => (document.hidden ? sleep() : wake()));
+  if (document.hasFocus()) wake(); else sleep();
+  return { wake, sleep };
 })();
 
 /* ------------------------------------------------------------------- boot */
@@ -2284,6 +2501,7 @@ async function boot() {
   if (set.startMuted && !set.videoMuted) saveSettings({ videoMuted: true });
   applyLook(); applyFilm(set.film !== false); applySkip();
   Snd.loaded = Snd.init();
+  setTimeout(() => Snd.openGate(), 6000);      // never wait longer than this for the mods (a slow disk, a broken pack)
   const savedTabs = Array.isArray(S.st.settings.tabs) ? S.st.settings.tabs.filter(t => t && (t.view === 'library' || t.view === 'folders') && typeof t.filter === 'string' || t && t.view === 'settings').slice(0, 12) : [];
   (savedTabs.length ? savedTabs : [{ view: 'library', filter: 'all' }]).forEach(t => tabAdd(t));
   const first = Tabs.list[clamp(S.st.settings.activeTab | 0, 0, Tabs.list.length - 1)];

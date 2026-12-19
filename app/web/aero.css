@@ -1,0 +1,203 @@
+/* PixelParfait: Aero Remastered (agreed Nov 26 2026, spec: claude/aero-remastered-spec.md).
+   Loaded after app.css and before any look pack, so packs still win where they set the same variables.
+   New variables packs can set: --pick, --pick-ink, --pick-sh (the selected pill), --sun, --cloud,
+   --hill-a, --hill-b, --hill-c (the scenery), --scene (1 = keep the hills, clouds and sun with your pack). */
+@font-face{font-family:Nunito;src:url(/static/fonts/Nunito.ttf) format("truetype");font-weight:200 1000;font-display:block}
+body{font-family:Nunito,"Segoe UI","Ubuntu","Yu Gothic UI","Meiryo","Noto Sans CJK JP",system-ui,sans-serif;font-size:13.5px}
+:root{
+  --ink:#082f52; --ink2:#1d4a78;
+  --sky:linear-gradient(in oklch 180deg,#1f8fe6 0%,#8ad4ff 48%,#e8fcff 78%);
+  --panel:linear-gradient(rgba(255,255,255,.32),rgba(255,255,255,.32));
+  --panel-b:transparent;
+  --panel-sh:inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.38),inset 0 -16px 30px rgba(110,215,255,.22),0 22px 44px -14px rgba(6,50,110,.42);
+  --gloss:linear-gradient(180deg,#5fc6ff 0%,#1d8fe8 52%,#0a62c8 100%); --gloss-b:transparent;
+  --gloss-sh:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -3px 6px rgba(0,40,120,.3),0 6px 14px -6px rgba(0,60,160,.7);
+  --btn:linear-gradient(rgba(255,255,255,.42),rgba(255,255,255,.42)); --btn-b:rgba(40,120,200,.38); --btn-ink:#082f52;
+  --pick:linear-gradient(180deg,rgba(255,255,255,.96),rgba(200,240,255,.88)); --pick-ink:#06345e;
+  --pick-sh:0 0 18px rgba(120,225,255,.9),inset 0 -2px 4px rgba(0,100,180,.18);
+  --glow:#35c3ff; --accent:#1c8fe0;
+  --sun:rgba(255,253,225,.9); --cloud:rgba(255,255,255,.85);
+  --hill-a:#8ee35e; --hill-b:#3aa845; --hill-c:#237a33;
+  --spring:cubic-bezier(.34,1.8,.5,1);
+}
+html[data-theme=dark]{
+  --ink:#eaf6ff; --ink2:#a9d4ff;
+  --sky:linear-gradient(in oklch 180deg,#040c28 0%,#0c2a62 48%,#1d5592 78%);
+  --panel:linear-gradient(rgba(18,48,108,.42),rgba(18,48,108,.42));
+  --panel-sh:inset 0 1.5px 0 rgba(170,215,255,.55),inset 0 0 0 1px rgba(150,200,255,.2),inset 0 -16px 30px rgba(80,170,255,.16),0 22px 44px -14px rgba(0,0,20,.7);
+  --gloss:linear-gradient(180deg,#2a63c0 0%,#123c8c 55%,#08245e 100%);
+  --btn:linear-gradient(rgba(140,190,255,.14),rgba(140,190,255,.14)); --btn-b:rgba(150,200,255,.38); --btn-ink:#eaf6ff;
+  --pick:linear-gradient(180deg,rgba(235,247,255,.96),rgba(170,220,255,.88)); --pick-ink:#06223f;
+  --sun:rgba(190,225,255,.35); --cloud:rgba(120,160,230,.25);
+  --hill-a:#1f6a5a; --hill-b:#0f3f39; --hill-c:#06221f;
+}
+body{background:#1f8fe6}
+html[data-theme=dark] body{background:#040c28}
+
+/* ---------- the living sky */
+#bg .scene{position:absolute;pointer-events:none}
+#bg .sun{right:-100px;top:-140px;width:560px;height:560px;border-radius:50%;background:radial-gradient(circle,var(--sun) 0 14%,transparent 62%)}
+#bg .cloud{border-radius:50%;background:var(--cloud);filter:blur(22px)}
+#bg .c1{left:8%;top:5%;width:420px;height:120px}
+#bg .c2{left:52%;top:20%;width:340px;height:90px}
+#bg .hills{left:0;bottom:0;width:100%;height:46%}
+#bg .stars{inset:0 0 50% 0;display:none}
+html[data-theme=dark] #bg .stars{display:block}
+#bg .stars i{position:absolute;border-radius:50%;background:#fff;box-shadow:0 0 6px #bfe2ff;animation:twinkle 3s ease-in-out infinite}
+#bg .flare{display:none}
+/* the scenery steps aside when a look pack changes the colours (the pack brings its own), unless it sets --scene:1 */
+html.noscene #bg .scene{display:none}
+@keyframes twinkle{0%,100%{opacity:.25}50%{opacity:1}}
+html.vopen #bg .stars i,html.vopen #top::after{animation-play-state:paused}
+/* nothing bends light while the viewer is open: the bubbles' backdrop blur alone dropped video frames in a 1080p60 test */
+html.vopen .bub{-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* bubbles that bend light, floating slowly */
+.bub{border:0;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.95) 0 9%,rgba(255,255,255,.18) 24%,rgba(140,225,255,.10) 55%,rgba(255,255,255,.6) 71%,transparent 74%);
+  -webkit-backdrop-filter:blur(1.5px) brightness(1.15) saturate(1.5);backdrop-filter:blur(1.5px) brightness(1.15) saturate(1.5)}
+@keyframes float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-34px) scale(1.06)}}
+#bg .b1{animation-duration:16s}#bg .b2{animation-duration:11s}#bg .b3{animation-duration:13s}
+
+/* ---------- thicker glass */
+.panel{border:0;border-radius:24px;background:var(--panel);box-shadow:var(--panel-sh);-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7)}
+.menu,.card{border:0;border-radius:20px;box-shadow:var(--panel-sh);-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7)}
+.menu{background:linear-gradient(rgba(255,255,255,.8),rgba(255,255,255,.8))}
+html[data-theme=dark] .menu{background:linear-gradient(rgba(14,38,90,.88),rgba(14,38,90,.88))}
+#viewer.panel{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--panel),var(--panel),var(--panel)}
+
+/* ---------- top bar: deeper gloss, a curved band and a slow shine */
+#top{position:relative;overflow:hidden;height:58px;border:0;border-radius:20px;background:var(--gloss);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(0,30,80,.35),0 10px 30px -10px rgba(0,40,110,.5)}
+#top::before{content:"";position:absolute;left:0;top:0;right:0;height:27px;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.08));border-radius:0 0 50% 50%/0 0 16px 16px;pointer-events:none}
+#top::after{content:"";position:absolute;top:0;left:0;width:340px;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent);animation:sweep 7s linear infinite;pointer-events:none}
+#top>*{position:relative;z-index:1}
+/* a short pass, then a pause: the bar only redraws while the shine is moving */
+@keyframes sweep{0%{transform:translateX(-60%)}32%,100%{transform:translateX(calc(100vw + 60%))}}
+.brand{font-weight:800;font-size:18px}
+.seg{background:rgba(0,30,90,.28);box-shadow:inset 0 2px 4px rgba(0,20,60,.35),0 1px 0 rgba(255,255,255,.35)}
+.tab{background:rgba(255,255,255,.16);border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(255,255,255,.22)}
+
+/* ---------- selection: a white-to-aqua pill with an aqua glow */
+.navrow.on,.segb.on,.tab.on,.pill.on,html[data-theme=dark] .segb.on,html[data-theme=dark] .tab.on,html[data-theme=dark] .pill.on{border-color:transparent;background:var(--pick);color:var(--pick-ink);box-shadow:var(--pick-sh);font-weight:800}
+.tile{border:0;border-radius:18px;box-shadow:0 10px 20px -10px rgba(8,50,100,.6)}
+.tile.sel{border:0;box-shadow:0 0 0 3px #fff,0 0 0 6px #35c3ff,0 0 26px 6px rgba(80,210,255,.85)}
+.acard,.fcard{border-radius:20px}
+
+/* ---------- buttons: glass, with a springy lift and bump */
+.btn{border:0;background:var(--btn);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px rgba(255,255,255,.5);font-weight:800}
+html[data-theme=dark] .btn{box-shadow:inset 0 1px 0 rgba(180,220,255,.45),inset 0 0 0 1px rgba(150,200,255,.22)}
+.btn.primary,.btn.tog[aria-pressed=true]{background:linear-gradient(180deg,#5cc4ff,#1477d6);box-shadow:var(--gloss-sh)}
+.btn.danger{border:0;background:linear-gradient(180deg,#ff7d6e,#d8372a);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -3px 6px rgba(120,0,0,.25),0 6px 14px -6px rgba(160,20,10,.6)}
+.bar{border:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -3px 6px rgba(0,40,120,.3),0 14px 30px -12px rgba(0,40,110,.6)}
+.bar .btn.lite,html[data-theme=dark] .bar .btn.lite{background:linear-gradient(180deg,#fff,#cdeeff);color:#0a3d7a;box-shadow:inset 0 -2px 3px rgba(0,90,170,.2)}
+.btn,.pill,.round,.segb,.navrow,.tile,.fcard,.acard,.crumb,.tside,.ttrack,.vname,.fthumb,.tab,.tchip{transition:transform .5s var(--spring),filter .3s,box-shadow .3s,background .3s}
+.btn:hover,.pill:hover,.round:hover,.segb:hover,.fcard:hover,.acard:hover,.crumb:hover,.tside:hover,.tile:hover,.tab:hover{transform:translateY(-3px) scale(1.04);filter:brightness(1.06)}
+.navrow:hover{transform:translateY(-1px) scale(1.02)}
+.btn:active,.pill:active,.round:active,.segb:active,.fcard:active,.acard:active,.crumb:active,.tside:active,.navrow:active,.tile:active,.tab:active{transform:scale(.92);transition-duration:.1s}
+
+/* ---------- "Soft tint" icons: a line icon on a tile of its own colour */
+.navrow>svg:first-child{width:30px;height:30px;padding:6.5px;border-radius:10px;stroke-width:2.2;color:var(--ic,#2f8fe6);background:color-mix(in srgb,var(--ic,#2f8fe6) 15%,transparent);margin-left:-4px}
+html[data-theme=dark] .navrow>svg:first-child{color:#fff;background:color-mix(in srgb,var(--ic,#2f8fe6) 33%,transparent)}
+html[data-theme=dark] .navrow.on>svg:first-child{color:var(--ic,#2f8fe6)}
+.navrow .heart{color:var(--ic)}
+.navrow[data-filter=all],.navrow[data-filter=albums]{--ic:#2f8fe6}
+.navrow[data-filter=photos]{--ic:#2fa84a}
+.navrow[data-filter=videos],.navrow[data-filter=tags]{--ic:#7a5cf0}
+.navrow[data-filter=favphotos],.navrow[data-filter=favvideos]{--ic:#ec4f86}
+.navrow[data-filter=trash]{--ic:#e0483a}
+.navrow[data-filter=hidden]{--ic:#6b7c96}
+.navrow{min-height:42px;border-radius:14px;font-weight:700}
+.cap{font-weight:900;letter-spacing:1.4px}
+#head h1{font-size:24px;font-weight:900}
+.navrow>.heart{width:30px;height:30px;margin-left:-4px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:10px;background:color-mix(in srgb,var(--ic) 15%,transparent)}
+.navrow>.heart svg{width:17px;height:17px}
+html[data-theme=dark] .navrow>.heart{color:#fff;background:color-mix(in srgb,var(--ic) 33%,transparent)}
+html[data-theme=dark] .navrow.on>.heart{color:var(--ic)}
+.navrow .cover{width:30px;height:30px;border-radius:10px;margin-left:-4px;border:2px solid #fff}
+
+/* ---------- the day/night switch: one recessed pill, moon, a warm or night track with a glass knob, sun */
+.theme{height:40px;gap:8px;padding:0 8px;border-radius:999px;background:rgba(0,30,90,.28);box-shadow:inset 0 2px 4px rgba(0,20,60,.35),0 1px 0 rgba(255,255,255,.35)}
+.tside{width:20px;height:20px;border-radius:50%}
+.tside.moon{color:#e6f3ff}.tside.sun{color:#fff6c2}
+.ttrack{width:46px;height:24px;border:0;background:linear-gradient(180deg,#ffe58a,#ffb84d);box-shadow:inset 0 2px 4px rgba(0,0,0,.35)}
+html[data-theme=dark] .ttrack{background:linear-gradient(180deg,#0a1f50,#1d4f9a)}
+.tknob,html[data-theme=dark] .tknob{top:2px;left:2px;width:20px;height:20px;border:0;border-radius:50%;transform:translateX(22px);background:radial-gradient(circle at 35% 30%,#fff,#bfe6ff 60%,#66b8f0);box-shadow:0 2px 4px rgba(0,0,0,.35);color:transparent;transition:transform .5s var(--spring)}
+html[data-theme=dark] .tknob{transform:translateX(0)}
+.tknob>*{display:none}
+.tknob.drag,html[data-theme=dark] .tknob.drag{transition:none}
+
+/* Settings: the same aqua pill for the chosen section and the Settings button while it's open */
+.setnav button.on,#side .setbtn.on{border-color:transparent;background:var(--pick);color:var(--pick-ink);box-shadow:var(--pick-sh);font-weight:800}
+.setnav button{border-radius:14px}
+.acard.newc .plus{border:0}
+
+/* ================= Build 1.2 (Dec 13 2026): Terrace glass, agreed from mockups (tests/glass/glass.css) =================
+   Only the front: the background, layout, Library/Folders switch and menu motion stay as they were.
+   - see-through glass panels and a glass top bar (no gloss band, no light sweep);
+   - Library/Folders: the side you're on gets the blue pill;
+   - hover: the same lift, but nothing holding text scales or uses a filter (that blurred the text);
+     sidebar rows lift and the glow behind them grows instead; a calmer spring;
+   - the floating bubbles are gone (removed from the page and from Settings: they cost a lot of redraws);
+   - slightly smaller gaps between panels. */
+/* ---- 2. glass */
+:root{
+  --panel:linear-gradient(rgba(255,255,255,.46),rgba(255,255,255,.46));
+  --panel-sh:0 0 0 1.5px rgba(255,255,255,.85),0 0 0 2.5px rgba(110,180,205,.25),0 14px 28px -14px rgba(0,25,70,.4);
+  --spring:cubic-bezier(.34,1.45,.5,1);
+}
+html[data-theme=dark]{
+  --panel:linear-gradient(rgba(12,32,72,.58),rgba(12,32,72,.58));
+  --panel-sh:0 0 0 1.5px rgba(150,205,240,.38),0 0 0 2.5px rgba(107,232,255,.14),0 14px 28px -14px rgba(0,0,20,.7);
+}
+.panel,.menu,.card{-webkit-backdrop-filter:blur(12px) saturate(1.6);backdrop-filter:blur(12px) saturate(1.6)}
+#viewer.panel{-webkit-backdrop-filter:none;backdrop-filter:none}
+/* top bar: the same glass as the panels, no gloss band and no light sweep */
+#top{background:var(--panel);box-shadow:var(--panel-sh);-webkit-backdrop-filter:blur(12px) saturate(1.6);backdrop-filter:blur(12px) saturate(1.6);color:var(--ink)}
+#top::before,#top::after{content:none;animation:none}
+.brand{text-shadow:none;color:var(--ink)}
+.brand img{filter:none}
+/* Library / Folders: a recessed track; only the side you're on gets the blue pill */
+#top .seg{background:rgba(8,47,82,.1);box-shadow:inset 0 2px 4px rgba(0,30,70,.18),0 1px 0 rgba(255,255,255,.6)}
+#top .segb{color:var(--ink);font-weight:700}
+#top .segb.on,html[data-theme=dark] #top .segb.on{background:var(--gloss);color:#fff;box-shadow:var(--gloss-sh);font-weight:800}
+html[data-theme=dark] #top .seg{background:rgba(0,10,30,.35)}
+/* tabs: light glass; the open tab is the white-to-aqua pill with its glow and an aqua ring */
+#top .tab{background:rgba(255,255,255,.5);border:0;box-shadow:inset 0 1px 0 #fff,0 0 0 1px rgba(110,170,210,.35);color:var(--ink)}
+#top .tab.on,html[data-theme=dark] #top .tab.on{background:var(--pick);color:var(--pick-ink);box-shadow:0 0 0 1.5px #57c8ff,var(--pick-sh)}
+html[data-theme=dark] #top .tab{background:rgba(140,190,255,.14);box-shadow:inset 0 1px 0 rgba(180,220,255,.3),0 0 0 1px rgba(150,200,255,.25)}
+#top .tab svg,#top .tab button{color:inherit}
+#top .round.lite,#top .search{background:rgba(255,255,255,.6);border:0;box-shadow:inset 0 1px 0 #fff,0 0 0 1px rgba(110,170,210,.35);color:var(--ink)}
+html[data-theme=dark] #top .round.lite,html[data-theme=dark] #top .search{background:rgba(140,190,255,.16);box-shadow:inset 0 1px 0 rgba(180,220,255,.35),0 0 0 1px rgba(150,200,255,.25)}
+#top .theme{background:rgba(8,47,82,.1);box-shadow:inset 0 2px 4px rgba(0,30,70,.18),0 1px 0 rgba(255,255,255,.6)}
+#top .tside.moon{color:#3a5f8a}#top .tside.sun{color:#e8a21a}
+html[data-theme=dark] #top .theme{background:rgba(0,10,30,.35)}
+html[data-theme=dark] #top .tside.moon{color:#e6f3ff}html[data-theme=dark] #top .tside.sun{color:#fff6c2}
+
+/* ---- 3. hover: lift without blurring text */
+.btn:hover,.pill:hover,.segb:hover,.fcard:hover,.acard:hover,.crumb:hover,.tab:hover,.round:hover,.tside:hover{transform:translateY(-3px);filter:none;box-shadow:var(--lift,0 8px 16px -8px rgba(0,50,120,.55))}
+.btn.primary:hover,.btn.danger:hover{box-shadow:var(--gloss-sh),0 8px 16px -8px rgba(0,50,120,.55)}
+.navrow{position:relative;isolation:isolate}
+.navrow::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:rgba(255,255,255,.5);box-shadow:0 6px 14px -8px rgba(0,50,120,.5);opacity:0;transform:scale(.97);transition:opacity .2s,transform .38s var(--spring)}
+html[data-theme=dark] .navrow::before{background:rgba(120,190,255,.2)}
+.navrow:hover{transform:translateY(-2px);filter:none;background:transparent}      /* lifts like before; the text itself is never scaled */
+.navrow.on:hover{background:var(--pick)}
+.navrow:hover::before{opacity:1;transform:scale(1.025)}                        /* the glow behind it grows instead */
+.navrow.on::before{display:none}
+.tile:hover{transform:translateY(-3px) scale(1.03);filter:none}       /* photos only: no text to blur */
+.btn,.pill,.round,.segb,.navrow,.tile,.fcard,.acard,.crumb,.tside,.ttrack,.vname,.fthumb,.tab,.tchip{transition:transform .38s var(--spring),box-shadow .25s,background .25s}
+.btn:active,.pill:active,.round:active,.segb:active,.fcard:active,.acard:active,.crumb:active,.tside:active,.navrow:active,.tile:active,.tab:active{transform:translateY(1px) scale(.96);transition-duration:.08s}
+
+/* ---- 4. a little less empty space (photo sizes are untouched) */
+#app{gap:10px;padding:10px 12px 12px}
+#body{gap:10px}
+
+/* ================= Build 1.3 (Dec 13 2026): the full-screen play bar in smoked glass (option B, chosen from mockups) =================
+   It sits on top of the playing video, so there is no backdrop blur (blur there dropped most video frames in a 1080p60 test):
+   a dark see-through pane with a light rim and a soft shine on top. It looks the same with every theme and look pack.
+   The play bar in the window is unchanged. */
+#viewer:fullscreen .transport{border:0;color:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.03) 50%,rgba(255,255,255,0)),rgba(6,14,32,.5);
+  box-shadow:0 0 0 1.5px rgba(255,255,255,.32),inset 0 1px 0 rgba(255,255,255,.35),0 12px 30px -10px rgba(0,0,0,.65)}
+#viewer:fullscreen .transport .ttime{text-shadow:0 1px 3px rgba(0,0,0,.6)}
+/* full screen: black around the video again (the viewer's glass background was overriding app.css's black,
+   so upright phone videos and odd sizes showed grey bars) */
+#viewer.panel:fullscreen{background:#000;box-shadow:none}

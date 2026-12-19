@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 import urllib.parse
+import wallpaper as WALL
 
 try:
     from PIL import Image, ImageOps
@@ -35,7 +36,8 @@ MIN_INDEX_BYTES = 4 * 1024  # skips icons and UI graphics in the Library index
 HOME = os.path.expanduser("~")
 APP_DIR = os.path.dirname(os.path.abspath(__file__))   # PixelParfait's own program files
 VAULT = None  # the Hidden vault (vault.Vault), set when the app starts
-VERSION = "1.0"
+VERSION = "2.0"
+BUILD = "2.0"          # from 2.0 on the public version and the build number are the same (2.0.1 fixes, 2.1 features)
 
 
 def under(path, root):
@@ -177,6 +179,9 @@ class Store:
             CREATE TABLE IF NOT EXISTS album(id INTEGER PRIMARY KEY, name TEXT);
             CREATE TABLE IF NOT EXISTS album_item(album INTEGER, path TEXT, PRIMARY KEY(album, path));
             CREATE TABLE IF NOT EXISTS pageview(key TEXT PRIMARY KEY, size INTEGER, sort TEXT);
+            CREATE TABLE IF NOT EXISTS tag(id INTEGER PRIMARY KEY, name TEXT, color TEXT, used REAL);
+            CREATE TABLE IF NOT EXISTS tag_item(tag INTEGER, path TEXT, PRIMARY KEY(tag, path));
+            CREATE INDEX IF NOT EXISTS tag_item_path ON tag_item(path);
         """)
         for col in ("media ADD COLUMN added REAL",     # when the file first turned up
                     "album ADD COLUMN changed REAL",   # when photos were last added to or taken out of it
@@ -208,10 +213,10 @@ class Store:
             self.db.commit()
             return cur
 
-    SETTINGS = {"theme", "volume", "muted", "pinned", "tile", "tabs", "activeTab", "albumSort", "sideW", "videoVolume", "videoMuted", "videoLoop",
+    SETTINGS = {"theme", "volume", "muted", "pinned", "tile", "tabs", "activeTab", "albumSort", "tagSort", "sideW", "videoVolume", "videoMuted", "videoLoop",
                 "videoNext", "followSystem", "themeAnim", "bubbles", "reduceMotion", "names", "groups", "sndOff",
                 "rootsOff", "rootsExtra", "skip", "scanOnStart", "slideSec", "film", "realSize", "startMuted", "skipSec",
-                "hiddenSide"}
+                "hiddenSide", "gpuVideo", "wallFit", "joinFade", "joinSound"}
     PLACES = ("rootsOff", "rootsExtra", "skip")       # changing these means looking through the folders again
 
     def save_settings(self, patch):
@@ -422,7 +427,7 @@ class Store:
 
     def forget(self, path):
         with self.lock:
-            for table in ("media", "fav", "album_item"):
+            for table in ("media", "fav", "album_item", "tag_item"):
                 self.db.execute("DELETE FROM %s WHERE path=?" % table, (path,))
             self.db.commit()
 
@@ -433,7 +438,7 @@ class Store:
             rows = [r[0] for r in self.db.execute("SELECT path FROM media WHERE path=? OR substr(path,1,?)=?",
                                                     (old, len(old) + 1, old + sep))]
             others = set()
-            for table in ("fav", "album_item"):
+            for table in ("fav", "album_item", "tag_item"):
                 others.update(r[0] for r in self.db.execute("SELECT path FROM %s" % table))
             for path in set(rows) | {p for p in others if p == old or p.startswith(old + sep)}:
                 if path != old and not path.startswith(old + sep):
@@ -443,6 +448,7 @@ class Store:
                                 (target, os.path.dirname(target), os.path.basename(target), path))
                 self.db.execute("UPDATE OR REPLACE fav SET path=? WHERE path=?", (target, path))
                 self.db.execute("UPDATE OR REPLACE album_item SET path=? WHERE path=?", (target, path))
+                self.db.execute("UPDATE OR REPLACE tag_item SET path=? WHERE path=?", (target, path))
             self.db.commit()
 
     def index_new(self, path):
@@ -488,7 +494,14 @@ class Store:
         elif flt.startswith("album:"):
             where.append("m.path IN (SELECT path FROM album_item WHERE album=?)")
             args.append(int(flt[6:]))
-        if q:
+        elif flt.startswith("tags:"):        # photos and videos with ANY of these tags
+            ids = [int(x) for x in flt[5:].split(",") if x.strip().isdigit()][:50] or [0]
+            where.append("m.path IN (SELECT path FROM tag_item WHERE tag IN (%s))" % ",".join("?" * len(ids)))
+            args.extend(ids)
+        if q.startswith("#") and len(q) > 1:  # #summer: items with a tag whose name has "summer" in it
+            where.append("m.path IN (SELECT i.path FROM tag_item i JOIN tag t ON t.id=i.tag WHERE t.name LIKE ? ESCAPE '\\')")
+            args.append("%" + q[1:].strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
+        elif q:
             where.append("m.name LIKE ? ESCAPE '\\'")
             args.append("%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
         order = {"new": "m.mtime DESC", "old": "m.mtime ASC", "added": "COALESCE(m.added, m.mtime) DESC",
@@ -498,7 +511,22 @@ class Store:
         total = self.q("SELECT COUNT(*) " + base, args)[0][0]
         rows = self.q("SELECT m.path,m.name,m.kind,m.mtime,m.size,m.dur,f.path,m.added " + base +
                       " ORDER BY " + order + " LIMIT ? OFFSET ?", args + [int(limit), int(offset)])
-        return {"items": [self.item(r) for r in rows], "total": total}
+        items = [self.item(r) for r in rows]
+        self.add_tags(items)
+        return {"items": items, "total": total}
+
+    def add_tags(self, items):
+        """Each item gets "t": its tag ids, oldest first (the first one is shown on the thumbnail)."""
+        paths = [it["p"] for it in items]
+        got = {}
+        for i in range(0, len(paths), 500):
+            chunk = paths[i:i + 500]
+            for path, tag in self.q("SELECT path, tag FROM tag_item WHERE path IN (%s) ORDER BY rowid" %
+                                    ",".join("?" * len(chunk)), chunk):
+                got.setdefault(path, []).append(tag)
+        for it in items:
+            it["t"] = got.get(it["p"], [])
+        return items
 
     def counts(self):
         row = self.q("""SELECT COUNT(*), SUM(m.kind='image'), SUM(m.kind='video'),
@@ -530,6 +558,98 @@ class Store:
 
     def album_used(self, album):
         self.run("UPDATE album SET used=? WHERE id=?", (time.time(), int(album)))
+
+    # ----------------------------------------------------------------- tags
+    TAG_COLORS = ("#ffa43a", "#3fb8f0", "#f0679a", "#5cc85a", "#a98be0", "#f2c94c",
+                  "#2ec4b6", "#ef5b5b", "#8f9bc4", "#c08457")
+
+    def tags(self):
+        """Every tag with its colour, how many photos and videos have it (Hidden and unplugged ones
+        don't count), up to 4 cover photos and when it was last used."""
+        rows = self.q("""SELECT t.id, t.name, t.color, COUNT(m.path), COALESCE(t.used, 0)
+            FROM tag t LEFT JOIN tag_item i ON i.tag=t.id LEFT JOIN media m ON m.path=i.path
+            GROUP BY t.id ORDER BY t.name COLLATE NOCASE""")
+        covers = {}
+        for tag, path in self.q("""SELECT i.tag, i.path FROM tag_item i JOIN media m ON m.path=i.path
+                                   ORDER BY i.tag, i.rowid DESC"""):
+            got = covers.setdefault(tag, [])
+            if len(got) < 4:
+                got.append(path)
+        return [{"id": r[0], "name": r[1], "color": r[2], "count": r[3], "covers": covers.get(r[0], []),
+                 "used": r[4]} for r in rows]
+
+    def _tag_name(self, name, skip=None):
+        name = " ".join((name or "").replace("#", " ").split())[:40]
+        if not name:
+            raise AppError("Give the tag a name.")
+        for tid, other in self.q("SELECT id, name FROM tag"):
+            if other.lower() == name.lower() and tid != skip:
+                raise AppError('There is already a tag called "%s".' % other)
+        return name
+
+    def tag_create(self, name, color=None):
+        name = self._tag_name(name)
+        if not (isinstance(color, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", color)):
+            used = {}
+            for (c,) in self.q("SELECT color FROM tag"):
+                used[c] = used.get(c, 0) + 1
+            color = min(self.TAG_COLORS, key=lambda c: (used.get(c, 0), self.TAG_COLORS.index(c)))
+        return self.run("INSERT INTO tag(name, color, used) VALUES(?,?,?)", (name, color.lower(), time.time())).lastrowid
+
+    def tag_find(self, name):
+        """The id of the tag with this name (any letter case), made if it doesn't exist yet."""
+        want = " ".join((name or "").replace("#", " ").split())[:40].lower()
+        for tid, other in self.q("SELECT id, name FROM tag"):
+            if other.lower() == want:
+                return tid
+        return self.tag_create(name)
+
+    def _tag_id(self, tag):
+        tid = int(tag)
+        if not self.q("SELECT 1 FROM tag WHERE id=?", (tid,)):
+            raise AppError("That tag no longer exists.")
+        return tid
+
+    def tag_rename(self, tag, name):
+        tid = self._tag_id(tag)
+        self.run("UPDATE tag SET name=? WHERE id=?", (self._tag_name(name, skip=tid), tid))
+
+    def tag_color(self, tag, color):
+        if not (isinstance(color, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", color)):
+            raise AppError("That isn't a colour.")
+        self.run("UPDATE tag SET color=? WHERE id=?", (color.lower(), self._tag_id(tag)))
+
+    def tag_delete(self, tag):
+        """Takes the tag off everything and forgets it. The photos and videos themselves stay."""
+        with self.lock:
+            self.db.execute("DELETE FROM tag_item WHERE tag=?", (int(tag),))
+            self.db.execute("DELETE FROM tag WHERE id=?", (int(tag),))
+            self.db.commit()
+
+    def tag_add(self, tag, paths):
+        tid = self._tag_id(tag)
+        with self.lock:
+            for path in paths:
+                path = not_hidden(media_path(path))
+                if os.path.exists(path):
+                    self.upsert(path)
+                    self.db.execute("INSERT OR IGNORE INTO tag_item(tag,path) VALUES(?,?)", (tid, path))
+            self.db.execute("UPDATE tag SET used=? WHERE id=?", (time.time(), tid))
+            self.db.commit()
+
+    def tag_remove(self, tag, paths):
+        with self.lock:
+            for path in paths:
+                self.db.execute("DELETE FROM tag_item WHERE tag=? AND path=?", (int(tag), path))
+            self.db.execute("UPDATE tag SET used=? WHERE id=?", (time.time(), int(tag)))
+            self.db.commit()
+
+    def tags_of(self, paths):
+        """Tag ids per path, for the Tag picker's ✓ (on all) and – (on some)."""
+        out = {}
+        for p in paths[:5000]:
+            out[p] = [r[0] for r in self.q("SELECT tag FROM tag_item WHERE path=? ORDER BY rowid", (p,))]
+        return out
 
     # ------------------------------------------------- per-page size and sort
     SORTS = ("new", "old", "added", "name", "namez", "big")
@@ -624,10 +744,10 @@ class Store:
         return out
 
     def state(self):
-        return {"settings": self.settings, "counts": self.counts(), "albums": self.albums(),
+        return {"settings": self.settings, "counts": self.counts(), "albums": self.albums(), "tags": self.tags(),
                 "hidden": VAULT.status() if VAULT is not None else None,
                 "scan": dict(self.scan), "home": HOME, "roots": self.roots(), "drives": self.drives(), "sep": os.sep,
-                "caps": {"pil": HAVE_PIL, "ffmpeg": bool(FFMPEG), "trashList": not WIN, "win": WIN}, "version": VERSION}
+                "caps": {"pil": HAVE_PIL, "ffmpeg": bool(FFMPEG), "trashList": not WIN, "win": WIN, "wallpaper": WALL.support()}, "version": VERSION, "build": BUILD}
 
     def storage(self):
         size = 0
@@ -714,6 +834,7 @@ class Store:
             cur = parent
         crumbs.reverse()
         parent = os.path.dirname(path)
+        self.add_tags(items)
         return {"path": path, "parent": None if parent == path else parent, "crumbs": crumbs,
                 "dirs": dirs, "items": items}
 
@@ -723,7 +844,9 @@ class Store:
         out = {"name": os.path.basename(path), "folder": os.path.dirname(path), "size": st.st_size,
                "mtime": st.st_mtime, "kind": kind_of(path), "width": None, "height": None, "taken": None,
                "albums": [r[0] for r in self.q(
-                   "SELECT a.name FROM album a JOIN album_item i ON i.album=a.id WHERE i.path=?", (path,))]}
+                   "SELECT a.name FROM album a JOIN album_item i ON i.album=a.id WHERE i.path=?", (path,))],
+               "tags": [{"id": r[0], "name": r[1], "color": r[2]} for r in self.q(
+                   "SELECT t.id, t.name, t.color FROM tag t JOIN tag_item i ON i.tag=t.id WHERE i.path=? ORDER BY i.rowid", (path,))]}
         if out["kind"] == "image" and HAVE_PIL:
             try:
                 with Image.open(path) as im:
@@ -828,7 +951,8 @@ class Store:
                 errors.append("%s: %s" % (os.path.basename(str(path)), exc))
         return {"done": done, "errors": errors}
 
-    def rename(self, path, name):
+    def rename(self, path, name, free=False):
+        """free=True: if the name is taken, use the next free one ("name (2).jpg") instead of refusing."""
         path = not_hidden(norm(path))
         name = (name or "").strip()
         if not name or name in (".", "..") or any(c in name for c in '/\\:*?"<>|'):
@@ -846,7 +970,9 @@ class Store:
         if target == path:
             return target
         if os.path.exists(target) and os.path.normcase(target) != os.path.normcase(path):
-            raise AppError("Something with that name is already there.")
+            if not free:
+                raise AppError("Something with that name is already there.")
+            target = unique(target)
         try:
             retry_busy(os.rename, path, target)
         except OSError as exc:
@@ -1282,6 +1408,36 @@ def open_external(path):
         os.startfile(path)  # noqa: only exists on Windows
     else:
         subprocess.Popen(["xdg-open", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def reveal_in_file_manager(path):
+    """Open the system's file manager at the item's folder with the item selected.
+    Windows: Explorer /select. Linux: the freedesktop FileManager1 service (Nemo, Nautilus, Dolphin,
+    Caja and Thunar answer it); if nothing answers, the folder is opened without a selection."""
+    if not os.path.exists(path):
+        raise AppError("That file is no longer there.")
+    if WIN:
+        subprocess.Popen('explorer /select,"%s"' % path)
+        return {"selected": True}
+    if sys.platform == "darwin":
+        subprocess.Popen(["open", "-R", path])
+        return {"selected": True}
+    uri = "file://" + urllib.parse.quote(path)
+    try:
+        r = subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.FileManager1",
+                            "--object-path", "/org/freedesktop/FileManager1",
+                            "--method", "org.freedesktop.FileManager1.ShowItems", "['%s']" % uri, ""],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=6)
+        if r.returncode == 0:
+            return {"selected": True}
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    folder = path if os.path.isdir(path) else os.path.dirname(path)
+    try:
+        subprocess.Popen(["xdg-open", folder], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        raise AppError("No file manager could be opened on this system.")
+    return {"selected": False}
 
 
 def open_system_trash():

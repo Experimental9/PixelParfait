@@ -23,3 +23,9 @@ OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
 TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
+
+## Nunito (font)
+
+PixelParfait's font is Nunito (https://github.com/googlefonts/nunito), by the Nunito Project Authors,
+used under the SIL Open Font License 1.1. The font and its full licence are in
+[`app/web/fonts/`](app/web/fonts/) (`Nunito.ttf` and [`Nunito-OFL.txt`](app/web/fonts/Nunito-OFL.txt)).

@@ -68,6 +68,7 @@ In the library
   F                favorite         Delete                     move to Trash
   F2               rename           Esc                        clear selection
   H                hide (in Hidden: unhide)
+  T                tag the selected items
   Ctrl+H           open Hidden (also when it is taken out of the sidebar)
   Ctrl+F           search (or click the magnifier at the top right)
 
@@ -80,15 +81,22 @@ Getting around (works like a web browser)
 
 In the viewer
   Left / Right     previous / next (always silent)
-  Scroll wheel     zoom at the pointer; drag to pan; double-click to zoom in or out
+  Scroll wheel     on a photo: zoom at the pointer; drag to pan; double-click to zoom
+                   in or out. On a video: the volume (5 a notch)
   F                favorite         Delete                     Trash, then next item
   Enter            full screen      Esc                        back one step
   Space            play or pause a video
-  J / L            skip back / forward 10 seconds in a video
+  Up / Down        skip forward / back in a video (10 seconds; 5 or 30 in Settings)
+  J / L            the same: skip back / forward
+  + / -            video volume
   M                mute or unmute videos
-  Up / Down        video volume
-  (Hover the speaker on the play bar for the volume slider; the speed button
-  shows its choices when clicked. Video volume is separate from the interface sounds.)
+  B                in full screen: hide the play bar completely (B again brings it back)
+  T                tag this item
+  (Hover the speaker on the play bar: an upright volume slider pops up above it. The
+  speed button shows its choices when clicked. Video volume is separate from the
+  interface sounds.)
+  In full screen the play bar comes up when you move the mouse near the bottom of the
+  screen, and leaves a second after the mouse stops while a video plays.
   The two buttons next to the speaker: Loop repeats the current video; Auto-play next
   starts the next video in the list when one ends (photos in between are skipped).
   Only one can be on at a time, and the app remembers your choice.
@@ -130,21 +138,57 @@ The sidebar's right edge can be dragged to make it wider (double-click it to res
 
 Drag photos onto an album to add them. Right-click almost anything for more options.
 Selecting: click a photo to select it; the bar at the bottom has Favorite, Add to album,
-Select multiple, Hide and Trash. With "Select multiple" on, every click adds or removes a
-photo (Ctrl+click and Shift+click work too). Press it again, or ×, to finish.
+Tag, Select multiple, Hide and Trash. With "Select multiple" on, every click adds or
+removes a photo (Ctrl+click and Shift+click work too). Press it again, or ×, to finish.
+Clicking empty space never clears what you picked: only × or Esc does.
+
+
+TAGS
+
+Tags label photos and videos without moving them, and a photo can have many.
+  - Tag the selected items with the Tag button on the selection bar, the T key,
+    right-click > Tag, or "+ Add tag" in the Details panel. Type to find a tag, or
+    a new name to make one.
+  - "All tags" in the sidebar opens the Tags page. Click a tag to see everything
+    with it; "+ or..." at the top adds another tag (items with either tag show).
+    Ctrl+click picks several tags at once.
+  - Thumbnails show their first tag. Search "#summer" finds items tagged summer.
+  - Right-click a tag to rename it, change its colour or delete it (the photos stay).
+  - Tags live in PixelParfait, never inside your files, and follow anything you move.
+
+
+DETAILS PANEL
+
+The (i) button in the viewer (or the I key) opens the details: name, location with a
+Copy button, tags, date, size and albums, plus:
+  Set as wallpaper       Fill, Fit, Center or Stretch, with a preview (photos only;
+                         Windows, and Cinnamon, GNOME, MATE, XFCE and KDE on Linux)
+  Show in folder         opens the folder inside PixelParfait
+  Show in file manager   opens your file manager with the file picked out
+  Rename
+
+
+MAKE A VIDEO
+
+Select some videos and press "Make a video" on the selection bar to join them into one
+new video. Put the clips in order, trim each one, set its speed, and choose Cut or Fade
+between clips. The preview plays the whole new video. Saving makes a new file next to
+the first clip and never changes the originals (needs ffmpeg).
 
 
 SETTINGS
 
 The Settings button sits at the bottom of the sidebar and opens in a tab.
-  Appearance        light, dark or follow the system; theme animations; bubbles;
+  Appearance        light, dark or follow the system; theme animations;
                     reduce motion; default thumbnail size and "Reset all pages",
                     names under thumbnails, month headings
   Sounds            volume, all sounds on or off, and each sound on its own (with a play button)
   Library           which places are looked through (home, drives, folders you add),
                     folders to skip, Scan now, scan at every start
   Viewer & video    slideshow speed, filmstrip, real-size photos, what happens when a
-                    video ends, start muted, video volume, how far the skip buttons jump
+                    video ends, start muted, video volume, how far the skip buttons jump,
+                    which chip draws the window (graphics card or processor), and on
+                    Linux "Use the graphics card for videos"
   Hidden            change code, new backup code, lock after 1, 5 or 15 minutes,
                     show Hidden in the sidebar (asks for your code first)
   Storage           preview cache size and Clear; where your things are kept
@@ -166,6 +210,8 @@ No mod can ever use the internet, open Hidden, or delete anything for good.
     Settings > Mods > Install a mod (.ppmod or .zip) or Install from a folder.
     A card shows what it is and what it may do.
   - Settings > Mods: switch mods on and off, remove them (they go to the Trash).
+  - Look packs that change different things mix (a colour theme with a sound pack).
+    If two change the same thing, PixelParfait asks which one to use.
   - Two examples come with PixelParfait, switched off: "Sunset" (a warm look pack)
     and "Random photo" (a dice button; Alt+R).
   - If a mod ever stops PixelParfait from starting, the next start is without mods
@@ -209,7 +255,7 @@ TEST CHECKLIST
    - Click the moon, click the sun, and drag the knob. Night spreads in for dark mode;
      the sun rises with light rays for light mode.
    - Buttons lift on hover with a soft tick and click with a tap.
-   - The volume slider and the speaker button (mute) in the sidebar work.
+   - Settings > Sounds: the volume slider and each sound's switch work.
 
 2. Library and Folders
    - Library lists everything by month. Photos / Videos filter it.
@@ -261,7 +307,7 @@ TEST CHECKLIST
 
 9. Install and uninstall (Windows)
    - The installer finds Python (or offers to install it), then adds the shortcuts.
-   - PixelParfait is listed in Settings > Apps, with its icon and version 1.0.
+   - PixelParfait is listed in Settings > Apps, with its icon and version 2.0.
    - Uninstall from there: the shortcuts and the Apps entry go, settings stay.
 
 8. Polish

@@ -34,7 +34,7 @@ manifest.json or theme.json, made-up sound names, or settings PixelParfait doesn
 
 You are helping me make a mod for PixelParfait 1.0, a free, open-source photo and video
 gallery for Windows and Linux by 009Yann (009ヤンン). Its look is Frutiger Aero: glossy
-glass panels, sky gradients, bubbles and soft light. The interface is HTML and CSS shown
+glass panels, sky gradients and soft light. The interface is HTML and CSS shown
 in a Chromium window, so mods are written in CSS (look packs) or JavaScript (script mods).
 
 Follow this format exactly. Do not invent other file names, keys or settings: anything
@@ -96,42 +96,43 @@ Always give both, so the mod looks right in both modes.
 These are the default values, to show what each variable looks like:
 
 :root {
-  --ink:#0b2a4a; --ink2:#1d4470;
-  --sky:linear-gradient(180deg,#0a63c4 0%,#2f9be8 34%,#9fe2f8 60%,#bdee8c 80%,#56b02c 100%);
-  --panel:linear-gradient(180deg,rgba(255,255,255,.86),rgba(255,255,255,.62));
-  --panel-b:rgba(255,255,255,.9);
-  --panel-sh:inset 0 1px 0 #fff,0 6px 18px rgba(0,50,110,.3);
+  --ink:#082f52; --ink2:#1d4a78;
+  --sky:linear-gradient(in oklch 180deg,#1f8fe6 0%,#8ad4ff 48%,#e8fcff 78%);
+  --panel:linear-gradient(rgba(255,255,255,.32),rgba(255,255,255,.32));
+  --panel-b:transparent;
+  --panel-sh:inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.38),inset 0 -16px 30px rgba(110,215,255,.22),0 22px 44px -14px rgba(6,50,110,.42);
   --card:linear-gradient(180deg,rgba(255,255,255,.96),rgba(214,240,255,.88));
   --card-b:#fff; --card-sh:0 3px 8px rgba(0,50,100,.22);
-  --gloss:linear-gradient(180deg,#2a7fd6 0%,#1263bd 49%,#084d9f 50%,#1160b8 100%);
-  --gloss-b:#06428c;
-  --gloss-sh:inset 0 1px 0 rgba(255,255,255,.65),0 2px 6px rgba(0,50,110,.35);
-  --btn:linear-gradient(180deg,#fff 0%,#eaf6ff 49%,#cfe9fb 50%,#eef8ff 100%);
-  --btn-b:#7fb4de; --btn-ink:#0b2a4a;
+  --gloss:linear-gradient(180deg,#5fc6ff 0%,#1d8fe8 52%,#0a62c8 100%);
+  --gloss-b:transparent;
+  --gloss-sh:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -3px 6px rgba(0,40,120,.3),0 6px 14px -6px rgba(0,60,160,.7);
+  --btn:linear-gradient(rgba(255,255,255,.42),rgba(255,255,255,.42));
+  --btn-b:rgba(40,120,200,.38); --btn-ink:#082f52;
+  --pick:linear-gradient(180deg,rgba(255,255,255,.96),rgba(200,240,255,.88)); --pick-ink:#06345e;
+  --pick-sh:0 0 18px rgba(120,225,255,.9),inset 0 -2px 4px rgba(0,100,180,.18);
   --field:#fff; --field-b:#06428c; --field-ink:#0b2a4a; --field-ph:#4a6682;
-  --tile-sh:0 3px 8px rgba(0,50,100,.35); --glow:#19c8ff; --pink:#c2185b;
-  --accent:#1263bd; --bub:1;
-  --tab-on:linear-gradient(180deg,#fff,rgba(255,255,255,.86));
-  --tab-off:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.4));
-  --tab-off-b:rgba(255,255,255,.7);
+  --tile-sh:0 3px 8px rgba(0,50,100,.35); --glow:#35c3ff; --pink:#c2185b;
+  --accent:#1c8fe0; --bub:1;
+  --sun:rgba(255,253,225,.9); --cloud:rgba(255,255,255,.85);
+  --hill-a:#8ee35e; --hill-b:#3aa845; --hill-c:#237a33;
 }
 html[data-theme=dark] {
-  --ink:#e8f4ff; --ink2:#9fd0ff;
-  --sky:linear-gradient(180deg,#020a22 0%,#05215a 38%,#0a4a80 66%,#0b5a52 86%,#093c1e 100%);
-  --panel:linear-gradient(180deg,rgba(12,34,78,.88),rgba(5,18,48,.78));
-  --panel-b:rgba(120,200,255,.55);
-  --panel-sh:inset 0 1px 0 rgba(160,215,255,.4),0 6px 18px rgba(0,0,0,.5);
+  --ink:#eaf6ff; --ink2:#a9d4ff;
+  --sky:linear-gradient(in oklch 180deg,#040c28 0%,#0c2a62 48%,#1d5592 78%);
+  --panel:linear-gradient(rgba(18,48,108,.42),rgba(18,48,108,.42));
+  --panel-sh:inset 0 1.5px 0 rgba(170,215,255,.55),inset 0 0 0 1px rgba(150,200,255,.2),inset 0 -16px 30px rgba(80,170,255,.16),0 22px 44px -14px rgba(0,0,20,.7);
   --card:linear-gradient(180deg,rgba(34,78,140,.95),rgba(12,38,86,.95));
   --card-b:rgba(120,200,255,.55); --card-sh:0 3px 8px rgba(0,0,0,.4);
-  --btn:linear-gradient(180deg,#2c5c9c 0%,#17407c 49%,#0c2c62 50%,#173f7a 100%);
-  --btn-b:#5fa8e0; --btn-ink:#e8f4ff;
+  --gloss:linear-gradient(180deg,#2a63c0 0%,#123c8c 55%,#08245e 100%);
+  --btn:linear-gradient(rgba(140,190,255,.14),rgba(140,190,255,.14));
+  --btn-b:rgba(150,200,255,.38); --btn-ink:#eaf6ff;
+  --pick:linear-gradient(180deg,rgba(235,247,255,.96),rgba(170,220,255,.88)); --pick-ink:#06223f;
   --field:#071a40; --field-b:#5fa8e0; --field-ink:#e8f4ff; --field-ph:#9fc4ea;
   --tile-sh:0 3px 10px rgba(0,0,0,.55); --pink:#ff8fba; --accent:#4db8ff; --bub:.55;
-  --tab-on:linear-gradient(180deg,rgba(30,62,120,.95),rgba(12,34,78,.88));
-  --tab-off:linear-gradient(180deg,rgba(12,34,78,.6),rgba(5,18,48,.5));
-  --tab-off-b:rgba(120,200,255,.35);
+  --sun:rgba(190,225,255,.35); --cloud:rgba(120,160,230,.25);
+  --hill-a:#1f6a5a; --hill-b:#0f3f39; --hill-c:#06221f;
 }
-(Dark mode keeps --gloss, --gloss-b, --gloss-sh and --glow from light mode unless the
+(Dark mode keeps --gloss-b, --gloss-sh, --pick-sh and --glow from light mode unless the
 mod sets them again.)
 
 What they are:
@@ -146,13 +147,19 @@ What they are:
   --accent              links and highlights
   --pink                the favorite hearts
   --tile-sh             the shadow under thumbnails
-  --bub                 strength of the floating bubbles and the light flare, 0 to 1
-  --tab-on, --tab-off, --tab-off-b   tabs
+  --bub                 no longer used (the bubbles were removed)
+  --pick, --pick-ink, --pick-sh   the selected item: the white-to-aqua pill, its text, its glow
+  --sun, --cloud        the soft sun glow and the clouds in the sky
+  --hill-a, --hill-b, --hill-c    the two rolling hills (top colour to bottom colour)
+  --scene               a pack that sets colours hides the sun, clouds and hills (it brings
+                        its own look). Set --scene:1 in :root to keep them, recoloured
+                        with the variables above.
 
 Rules for a good look pack:
   - Keep text readable: --ink must contrast strongly with --panel and --card, and
     --btn-ink with --btn.
-  - The glossy look comes from a gradient with a hard step at 49% / 50%, like --gloss.
+  - The glossy look comes from a smooth top-to-bottom gradient, like --gloss; the top bar
+    adds its own curved gloss band on top. Skies look best mixed in oklch, like --sky.
   - The background layer is the element #bg. A mod may add decoration with #bg::before
     and #bg::after (position:absolute; inset:0; pointer-events:none), using pictures
     from the mod folder, for example: background:url(images/stars.png).
@@ -197,7 +204,7 @@ Permissions (list only what is needed):
   "details"   read photo details (camera, lens, exposure)
   "pixels"    get the photo pixels, for filters and effects
   "copies"    save edited copies (never changes originals)
-  "organize"  favorite, add to albums, rename, move
+  "organize"  favorite, add to albums, tag, rename, move
   "trash"     send to the Trash
 
 It talks to PixelParfait only through the global object PP. Every call returns a
@@ -210,19 +217,30 @@ promise:
   PP.addShortcut({ key, id })        Alt + one letter or number
   PP.toast(text)
   PP.setPanel({ title, rows })       rows: up to 12 pairs [["Label","Value"]]; null removes
+  PP.form({ title, fields, ok, preview, note })   a dialog; fields (up to 6):
+      { id, type: "text"|"switch"|"choice", label, value, options }. Returns the values or
+      null (Cancel). preview: true sends PP.on('form', values) on every change; answer with
+      PP.formPreview(lines) (up to 8 texts or [old, new] pairs).
   PP.view()                          { view, title, count }
-  PP.items({ kind: "image" | "video" })   [{ id, name, kind, date, size, duration,
-                                            favorite, folder }]  (date in seconds)
+  PP.items({ kind: "image" | "video", all: true })   all: the whole list in view (up to 5,000)
+                                     [{ id, name, kind, date, size, duration,
+                                            favorite, folder, tags }]  (date in seconds;
+                                            tags: a list of tag names)
+  PP.tags()                          [{ name, color, count }]
   PP.current()   PP.selection()   PP.open(id)
   PP.details(id)                     { name, size, width, height, taken, duration,
                                        camera, lens, exposure, aperture, iso }
   PP.pixels(id, maxSize)             a Blob, 64 to 4096 px (1024 by default)
+  PP.pixels(id, maxSize, at)         a video frame (cover, or at "at" seconds: needs ffmpeg)
   PP.saveCopy(id, blob, word)        saves "name_word.png" next to the original
   PP.favorite(ids, true|false)   PP.addToAlbum(ids, "Album")   PP.rename(id, "New")
+  PP.tag(ids, "Tag")   PP.untag(ids, "Tag")   (makes the tag if needed; can't rename/delete tags)
+  PP.renameAll([[id, "New"], ...])   up to 500; a taken name gets " (2)"
   PP.move(ids, folderPath)       PP.trash(ids)   (up to 200)
   PP.store.get()   PP.store.set(value)       any JSON, up to 64 KB, no permission needed
-  PP.on('ready' | 'button' | 'shortcut' | 'view' | 'open' | 'close' | 'selection', fn)
-Script mods cannot draw their own HTML: their interface is buttons, toasts and the panel.
+  PP.on('ready' | 'button' | 'shortcut' | 'view' | 'open' | 'close' | 'selection' | 'form', fn)
+Script mods cannot draw their own HTML: their interface is buttons, toasts, the panel and
+PP.form dialogs.
 A mod that throws while starting, throws 10 errors in a minute, or stops answering for
 12 seconds is switched off.
 

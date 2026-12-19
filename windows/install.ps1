@@ -11,7 +11,7 @@
 # Keep this file plain ASCII: Windows PowerShell reads scripts without a BOM as ANSI.
 
 $ErrorActionPreference = 'Continue'
-$Version = '1.0'
+$Version = '2.0'
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Root = Split-Path -Parent $Here
 $Dest = Join-Path $env:LOCALAPPDATA 'PixelPret'

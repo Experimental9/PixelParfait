@@ -31,7 +31,7 @@
     }
   });
   const PP = Object.freeze({
-    /** Events: 'ready', 'button' (id), 'shortcut' (id), 'view', 'open' (item), 'close', 'selection' (items). */
+    /** Events: 'ready', 'button' (id), 'shortcut' (id), 'view', 'open' (item), 'close', 'selection' (items), 'form' (values). */
     on(event, fn) { if (typeof fn === 'function') (handlers[event] = handlers[event] || []).push(fn); },
     // ui
     addButton: o => call('addButton', o),
@@ -39,6 +39,8 @@
     addShortcut: o => call('addShortcut', o),
     toast: text => call('toast', text),
     setPanel: panel => call('setPanel', panel),
+    form: spec => call('form', spec),
+    formPreview: lines => call('formPreview', lines),
     // photos
     view: () => call('view'),
     items: filter => call('items', filter || {}),
@@ -47,12 +49,16 @@
     open: id => call('open', id),
     // details, pixels, copies
     details: id => call('details', id),
-    pixels: (id, maxSize) => call('pixels', id, maxSize),
+    pixels: (id, maxSize, at) => call('pixels', id, maxSize, at),
     saveCopy: (id, blob, suffix) => call('saveCopy', id, blob, suffix),
     // organize, trash
     favorite: (ids, on) => call('favorite', ids, on),
     addToAlbum: (ids, album) => call('addToAlbum', ids, album),
+    tags: () => call('tags'),
+    tag: (ids, name) => call('tag', ids, name),
+    untag: (ids, name) => call('untag', ids, name),
     rename: (id, name) => call('rename', id, name),
+    renameAll: pairs => call('renameAll', pairs),
     move: (ids, folder) => call('move', ids, folder),
     trash: ids => call('trash', ids),
     // a little storage of its own (up to 64 KB)

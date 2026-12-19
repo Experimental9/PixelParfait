@@ -11,14 +11,17 @@
 
 <p align="center">
   <a href="https://github.com/Experimental9/PixelParfait/releases/latest"><b>⬇ Download the latest version</b></a>
-  &nbsp;·&nbsp; Free and open source (MIT) &nbsp;·&nbsp; Version 1.0
+  &nbsp;·&nbsp; Free and open source (MIT) &nbsp;·&nbsp; Version 2.0
 </p>
 
 ![PixelParfait in light mode](docs/screenshots/library-light.png)
 
-Glossy glass panels, a sky-to-grass background, floating bubbles and soft console-style sounds.
+See-through glass panels, a sky-to-grass background and soft console-style sounds.
 PixelParfait shows all your photos and videos by date, browses every folder and drive on your
 PC, and copies and moves them for you. It runs on modest PCs and never connects to the internet.
+
+**New in 2.0:** a see-through glass look, tags, Make a video, Set as wallpaper, a volume
+pop-up and a new full-screen play bar. See the [changelog](CHANGELOG.md).
 
 ## Features
 
@@ -30,6 +33,7 @@ PC, and copies and moves them for you. It runs on modest PCs and never connects 
   - every copy is checked, nothing is ever overwritten, and big copies show progress with a Cancel button
 - **Every folder remembers its own look:** thumbnail size and sort order, per folder and per page.
 - **Albums** with photo-collage covers, search, and a quick "Add to album" picker for when you have lots of them.
+- **Tags:** label photos and videos with as many tags as you like, browse them on the Tags page, combine them, or search with `#name`.
 - **Tabs, like a web browser:**
   - drag tabs to rearrange them
   - each tab has its own Back/Forward history
@@ -37,6 +41,9 @@ PC, and copies and moves them for you. It runs on modest PCs and never connects 
 - **Viewer** for photos and videos:
   - zoom, a filmstrip and a slideshow
   - crop and rotate; trim videos and change their speed (always saved as a new copy)
+  - **Make a video:** join clips into one new video, with trims, speeds and fades
+  - a volume pop-up and mouse-wheel volume; in full screen, a play bar that gets out of the way (B hides it)
+  - Details: set a photo as your wallpaper, or show it in your file manager
 - **Favorites, Select multiple,** rename, and the Trash (Recycle Bin).
 - **Hidden:** a private place for photos and videos, opened with a 4–6 digit code, with a backup code.
 - **Light and dark mode,** with their own switching animations.
@@ -49,11 +56,12 @@ PC, and copies and moves them for you. It runs on modest PCs and never connects 
 |---|---|
 | ![Dark mode](docs/screenshots/library-dark.png) | ![Copying to a USB stick](docs/screenshots/folders-copy-usb.png) |
 | ![Albums](docs/screenshots/albums.png) | ![Viewer](docs/screenshots/viewer.png) |
+| ![Tags](docs/screenshots/tags.png) | ![Full-screen video](docs/screenshots/fullscreen-video.png) |
 | ![Lagoon look mod](docs/screenshots/mod-lagoon-dark.png) | ![Mods in Settings](docs/screenshots/settings-mods.png) |
 
 ## Install
 
-Download **PixelParfait-1.0.zip** from the [Releases page](https://github.com/Experimental9/PixelParfait/releases/latest).
+Download **PixelParfait-2.0.zip** from the [Releases page](https://github.com/Experimental9/PixelParfait/releases/latest).
 
 **Windows 10 and 11**
 1. Right-click the zip and choose **Extract All**.
